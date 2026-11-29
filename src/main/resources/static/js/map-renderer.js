@@ -144,6 +144,7 @@ class MapRenderer {
 
         this.selectedManager = null;
         this.liveMode = false;
+        this._pendingLiveFit = false;
         this.liveFitConfig = {
             padding: { top: 80, right: 80, bottom: 160, left: 80 },
             maxZoom: 16,
@@ -1431,7 +1432,12 @@ class MapRenderer {
             && this.gpsDataManagers.length > 0) {
             // No data reload happens when live mode starts (e.g. the selected
             // date is already today), so force the latest-location fit here.
+            this._pendingLiveFit = false;
             this._doRefitBounds({ forceLatestFit: true });
+        } else {
+            // Live mode can start before the first data arrives (magic links).
+            // Defer the forced fit until finishedLoading() runs.
+            this._pendingLiveFit = active;
         }
     }
 
@@ -1446,7 +1452,9 @@ class MapRenderer {
         const performFit = async () => {
             try {
                 await this._initialLoadPromise;
-                this._doRefitBounds();
+                const forceLatestFit = this._pendingLiveFit;
+                this._pendingLiveFit = false;
+                this._doRefitBounds({ forceLatestFit });
                 this.element.classList.remove('is-loading');
                 this.element.classList.add('is-loaded');
             } catch (error) {

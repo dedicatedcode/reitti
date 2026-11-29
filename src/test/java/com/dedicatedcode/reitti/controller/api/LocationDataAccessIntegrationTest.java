@@ -181,6 +181,26 @@ class LocationDataAccessIntegrationTest {
     }
 
     @Test
+    void liveLinkReadsTodayVisitsButNotOtherRanges() throws Exception {
+        RequestPostProcessor link = magicLink(owner, MagicLinkAccessLevel.ONLY_LIVE);
+        String today = LocalDate.now(ZoneOffset.UTC).toString();
+        String yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();
+
+        mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                .param("startDate", today + "T00:00:00")
+                                .param("endDate", today + "T23:59:59")
+                                .param("timezone", "UTC")
+                                .with(link))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                .param("startDate", yesterday + "T00:00:00")
+                                .param("endDate", yesterday + "T23:59:59")
+                                .param("timezone", "UTC")
+                                .with(link))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void lastLocationLinkOnlyReadsTheLatestPoint() throws Exception {
         RequestPostProcessor link = magicLink(owner, MagicLinkAccessLevel.ONLY_LAST_LOCATION);
         String today = LocalDate.now(ZoneOffset.UTC).toString();

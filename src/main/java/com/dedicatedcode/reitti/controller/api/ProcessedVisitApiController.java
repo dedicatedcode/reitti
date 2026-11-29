@@ -97,6 +97,9 @@ public class ProcessedVisitApiController {
                                                 MagicLinkAccessLevel.FULL_ACCESS,
                                                 MagicLinkAccessLevel.ONLY_LIVE,
                                                 MagicLinkAccessLevel.ONLY_LIVE_WITH_PHOTOS);
+            String rangeStartInput = startDate != null ? startDate : date;
+            String rangeEndInput = endDate != null ? endDate : date;
+            this.dataAccessGuard.loadTimeRange(user, rangeStartInput, rangeEndInput, userTimezone);
 
             // Fetch processed visits in the time range
             List<ProcessedVisit> visits = processedVisitJdbcService.findByUserAndTimeOverlap(

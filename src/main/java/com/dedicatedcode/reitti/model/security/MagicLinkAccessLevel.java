@@ -12,7 +12,11 @@ public enum MagicLinkAccessLevel {
     MEMORY_EDIT_ACCESS;
 
 
+    public String roleName() {
+        return "MAGIC_LINK_" + name();
+    }
+
     public GrantedAuthority asAuthority() {
-        return new SimpleGrantedAuthority( "ROLE_MAGIC_LINK_" + name());
+        return new SimpleGrantedAuthority("ROLE_" + roleName());
     }
 }

@@ -26,8 +26,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -98,6 +102,41 @@ class MagicLinkAccessIntegrationTest {
                         .param("timezone", "UTC")
                         .session(session))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void liveLinksRenderPathAndVisitsWithoutTrips() throws Exception {
+        for (MagicLinkAccessLevel level : List.of(MagicLinkAccessLevel.ONLY_LIVE,
+                                                  MagicLinkAccessLevel.ONLY_LIVE_WITH_PHOTOS)) {
+            MockHttpSession session = accessWith(createToken(level));
+
+            mockMvc.perform(get("/timeline/content/range")
+                            .param("startDate", LocalDate.now(ZoneOffset.UTC).toString())
+                            .param("endDate", LocalDate.now(ZoneOffset.UTC).toString())
+                            .param("timezone", "UTC")
+                            .session(session))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-location-metadata-url")))
+                    .andExpect(content().string(containsString("data-location-stream-url")))
+                    .andExpect(content().string(containsString("data-processed-visits-url")))
+                    .andExpect(content().string(not(containsString("data-trips-url"))));
+        }
+    }
+
+    @Test
+    void lastLocationLinkRendersOnlyMetadata() throws Exception {
+        MockHttpSession session = accessWith(createToken(MagicLinkAccessLevel.ONLY_LAST_LOCATION));
+
+        mockMvc.perform(get("/timeline/content/range")
+                        .param("startDate", LocalDate.now(ZoneOffset.UTC).toString())
+                        .param("endDate", LocalDate.now(ZoneOffset.UTC).toString())
+                        .param("timezone", "UTC")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-location-metadata-url")))
+                .andExpect(content().string(not(containsString("data-location-stream-url"))))
+                .andExpect(content().string(not(containsString("data-processed-visits-url"))))
+                .andExpect(content().string(not(containsString("data-trips-url"))));
     }
 
     @Test
