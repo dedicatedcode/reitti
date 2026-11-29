@@ -33,10 +33,29 @@
 }
 
 /* Ghost fallback when the controls are mounted outside the bottom bar
-   (live mode user-selection area) */
+   (live mode user-selection area). Match the round overlay buttons there. */
 #live-mode-map-controls-section .map-controls-section .bar-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0;
     border: none;
+    border-radius: 50%;
     background: transparent;
+    color: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    transform: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#live-mode-map-controls-section .map-controls-section .bar-btn:hover {
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+    filter: none;
 }
 
 .map-controls button {

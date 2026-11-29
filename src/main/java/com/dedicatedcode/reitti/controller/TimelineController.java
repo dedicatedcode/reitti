@@ -144,15 +144,17 @@ public class TimelineController {
             currentUserEntries = Collections.emptyList();
         }
 
-        boolean loadVisits = authorities.contains("ROLE_USER") || authorities.contains("ROLE_ADMIN") || authorities.contains("ROLE_MAGIC_LINK_FULL_ACCESS");
-        boolean loadPaths = authorities.contains("ROLE_USER") || authorities.contains("ROLE_ADMIN") || authorities.contains("ROLE_MAGIC_LINK_FULL_ACCESS") || authorities.contains("ROLE_MAGIC_LINK_ONLY_LIVE_WITH_PHOTOS") || authorities.contains("ROLE_MAGIC_LINK_ONLY_LIVE");
+        boolean canReadLiveTimeline = hasAnyRole(authorities, "ROLE_USER", "ROLE_ADMIN", "ROLE_MAGIC_LINK_FULL_ACCESS");
+        boolean loadPaths = canReadLiveTimeline || hasAnyRole(authorities, "ROLE_MAGIC_LINK_ONLY_LIVE", "ROLE_MAGIC_LINK_ONLY_LIVE_WITH_PHOTOS");
+        boolean loadVisits = loadPaths;
+        boolean loadTrips = canReadLiveTimeline;
         LocalDateTime rangeStart = startOfRange.atZone(timezone).toLocalDateTime();
         LocalDateTime rangeEndInclusive = endOfRange.atZone(timezone).toLocalDateTime();
         LocalDateTime rangeEndExclusive = endOfRange.plusMillis(1).minusSeconds(1).atZone(timezone).toLocalDateTime();
         String currentUserProcessedVisitsUrl = loadVisits ? String.format("/api/v1/visits/%d?startDate=%s&endDate=%s&timezone=%s", user.getId(), rangeStart, rangeEndInclusive, timezone.getId()) : null;
         String mapMetaDataUrl = String.format("/api/v2/locations/metadata/%d?start=%s&end=%s&timezone=%s", user.getId(), rangeStart, rangeEndExclusive, timezone.getId());
         String mapStreamDataUrl = loadPaths ? String.format("/api/v3/locations/stream/%d?start=%s&end=%s&timezone=%s", user.getId(), rangeStart, rangeEndExclusive, timezone.getId()) : null;
-        String mapTripsUrl = loadPaths ? String.format("/api/v2/trips/%d?startDate=%s&endDate=%s&timezone=%s", user.getId(), rangeStart, rangeEndInclusive, timezone.getId()) : null;
+        String mapTripsUrl = loadTrips ? String.format("/api/v2/trips/%d?startDate=%s&endDate=%s&timezone=%s", user.getId(), rangeStart, rangeEndInclusive, timezone.getId()) : null;
         String h3CellUrl = loadPaths && h3Enabled ? String.format("/api/v2/coverage/cells/%d?start=%s&end=%s&timezone=%s", user.getId(), startDate, endDate, timezone.getId()) : null;
         String currentUserAvatarUrl = this.avatarService.getInfo(user.getId()).map(avatarInfo -> String.format("/api/avatars/%d?ts=%s", user.getId(), avatarInfo.updatedAt())).orElse(null);
         String currentUserInitials = this.avatarService.generateInitials(user.getDisplayName());
@@ -293,6 +295,10 @@ public class TimelineController {
         ProcessedVisit visit = processedVisitJdbcService.findByUserAndId(user, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         suppressedVisitService.suppressVisit(user, visit);
+    }
+
+    private boolean hasAnyRole(List<String> authorities, String... roles) {
+        return Arrays.stream(roles).anyMatch(authorities::contains);
     }
 
     private List<TransportMode> distinctModes(List<TransportModeSegment> segments) {

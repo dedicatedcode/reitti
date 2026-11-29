@@ -1,6 +1,7 @@
 - prefer htmx over javascript
 - prefer reusing existing styles instead of creating new ones
 - do not add inline styles except it is a one of a kind component
+- do not use comments, as long as the algorithm used needs a explanation. Prefer better names, instead of comments.
 - when creating tests for classes, prefer the @IntegrationTest instead of mocking
 - all rules presented here are soft rules. We try to follow them but are also allowed to break them if needed
 - we are using maven for building the project

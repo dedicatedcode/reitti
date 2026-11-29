@@ -2,6 +2,7 @@ package com.dedicatedcode.reitti.controller.api.v2;
 
 import com.dedicatedcode.reitti.model.CoverageInformation;
 import com.dedicatedcode.reitti.model.devices.Device;
+import com.dedicatedcode.reitti.model.security.MagicLinkAccessLevel;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.DeviceJdbcService;
 import com.dedicatedcode.reitti.repository.RawLocationPointJdbcService;
@@ -108,6 +109,12 @@ public class CoverageController {
             @RequestParam(required = false, defaultValue = "UTC") ZoneId timezone) {
         User userToFetchData = this.dataAccessGuard.loadUserToFetchDataFrom(user, userId);
         this.dataAccessGuard.requireHistoryAccess(user, userToFetchData);
+        this.dataAccessGuard.hasAccessLevel(user, userToFetchData,
+                                            MagicLinkAccessLevel.FULL_ACCESS,
+                                            MagicLinkAccessLevel.ONLY_LIVE,
+                                            MagicLinkAccessLevel.ONLY_LIVE_WITH_PHOTOS,
+                                            MagicLinkAccessLevel.MEMORY_VIEW_ONLY,
+                                            MagicLinkAccessLevel.MEMORY_EDIT_ACCESS);
         this.dataAccessGuard.loadTimeRange(user, start.toString(), end.toString(), timezone);
         Instant startOfRange = start.atStartOfDay(timezone).toInstant();
         Instant endOfRange = end.plusDays(1).atStartOfDay(timezone).toInstant();
