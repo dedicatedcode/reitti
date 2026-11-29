@@ -1,12 +1,14 @@
 package com.dedicatedcode.reitti.controller.api;
 
 import com.dedicatedcode.reitti.dto.PhotoResponse;
+import com.dedicatedcode.reitti.model.security.TokenUser;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.model.security.UserSharing;
 import com.dedicatedcode.reitti.repository.UserJdbcService;
 import com.dedicatedcode.reitti.repository.UserSharingJdbcService;
 import com.dedicatedcode.reitti.service.TimeUtil;
 import com.dedicatedcode.reitti.service.integration.ImmichIntegrationService;
+import com.dedicatedcode.reitti.service.security.DataAccessGuard;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -28,13 +30,16 @@ public class ImmichPhotoApiController {
     private final ImmichIntegrationService immichIntegrationService;
     private final UserSharingJdbcService userSharingJdbcService;
     private final UserJdbcService userJdbcService;
+    private final DataAccessGuard dataAccessGuard;
 
     public ImmichPhotoApiController(ImmichIntegrationService immichIntegrationService,
                                     UserSharingJdbcService userSharingJdbcService,
-                                    UserJdbcService userJdbcService) {
+                                    UserJdbcService userJdbcService,
+                                    DataAccessGuard dataAccessGuard) {
         this.immichIntegrationService = immichIntegrationService;
         this.userSharingJdbcService = userSharingJdbcService;
         this.userJdbcService = userJdbcService;
+        this.dataAccessGuard = dataAccessGuard;
     }
 
     @GetMapping("/range")
@@ -51,6 +56,7 @@ public class ImmichPhotoApiController {
         }
 
         ZoneId timezoneId = ZoneId.of(timezone);
+        this.dataAccessGuard.loadTimeRange(user, startDate, endDate, timezoneId);
         List<PhotoResponse> photos = immichIntegrationService.searchPhotosForRange(photoOwner, parseInstant(startDate, timezoneId, false), parseInstant(endDate, timezoneId, true));
         if (!photoOwner.getId().equals(user.getId())) {
             photos.forEach(photo -> photo.setShared(true));
@@ -102,6 +108,9 @@ public class ImmichPhotoApiController {
     }
 
     private User resolvePhotoOwner(User currentUser, Long userId) {
+        if (currentUser instanceof TokenUser) {
+            return userId == null || userId.equals(currentUser.getId()) ? currentUser : null;
+        }
         if (userId == null || userId.equals(currentUser.getId())) {
             return currentUser;
         }
