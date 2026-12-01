@@ -38,7 +38,6 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     private final List<ResultHandler> resultHandlers;
     private final I18nService i18nService;
     private final int maxErrors;
-    private final boolean historyEnabled;
     private final Set<Long> historyUnsupportedServices = ConcurrentHashMap.newKeySet();
 
     public DefaultGeocodeServiceManager(GeocodeServiceJdbcService geocodeServiceJdbcService,
@@ -48,8 +47,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
                                         ObjectMapper objectMapper,
                                         List<ResultHandler> resultHandlers,
                                         I18nService i18nService,
-                                        @Value("${reitti.geocoding.max-errors}") int maxErrors,
-                                        @Value("${reitti.geocoding.history.enabled:false}") boolean historyEnabled) {
+                                        @Value("${reitti.geocoding.max-errors}") int maxErrors) {
         this.geocodeServiceJdbcService = geocodeServiceJdbcService;
         this.geocodingResponseJdbcService = geocodingResponseJdbcService;
         this.nominatimRateLimiter = nominatimRateLimiter;
@@ -58,7 +56,6 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         this.resultHandlers = resultHandlers;
         this.i18nService = i18nService;
         this.maxErrors = maxErrors;
-        this.historyEnabled = historyEnabled;
     }
 
     @Transactional
@@ -233,7 +230,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     }
 
     private boolean shouldIncludeHistory(GeocodeService service) {
-        if (!historyEnabled || service.getType() != GeocoderType.PAIKKA) {
+        if (service.getType() != GeocoderType.PAIKKA) {
             return false;
         }
         return service.getId() == null || !historyUnsupportedServices.contains(service.getId());

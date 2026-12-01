@@ -66,8 +66,7 @@ class DefaultGeocodeServiceManagerTest {
                 objectMapper,
                 Collections.singletonList(new PaikkaResultHandler()),
                 i18nService,
-                3,
-                false
+                3
         );
     }
 
@@ -165,8 +164,7 @@ class DefaultGeocodeServiceManagerTest {
                 new ObjectMapper(),
                 List.of(new GeoapifyResultHandler(), new GeocodeJsonResultHandler(), new PaikkaResultHandler(), new PhotonResultHandler()),
                 i18nService,
-                3,
-                false
+                3
         );
         GeocodeService nominatim = new GeocodeService(1L, "Nominatim", "https://nominatim.openstreetmap.org", true, 0, null, null, GeocoderType.NOMINATIM, Map.of(), 3, 1L);
         when(geocodeServiceJdbcService.findByEnabledTrueOrderByPriority()).thenReturn(List.of(nominatim));
@@ -192,7 +190,7 @@ class DefaultGeocodeServiceManagerTest {
     }
 
     @Test
-    void addsHistoryParameterForPaikkaWhenEnabled() {
+    void addsHistoryParameterForPaikka() {
         DefaultGeocodeServiceManager manager = new DefaultGeocodeServiceManager(
                 geocodeServiceJdbcService,
                 geocodingResponseJdbcService,
@@ -201,8 +199,7 @@ class DefaultGeocodeServiceManagerTest {
                 new ObjectMapper(),
                 List.of(new PaikkaResultHandler()),
                 i18nService,
-                3,
-                true
+                3
         );
         GeocodeService service = new GeocodeService(9L, "Paikka", "http://paikka.test",
                 true, 0, null, null, GeocoderType.PAIKKA, Map.of(), 1, 1L);
@@ -226,8 +223,7 @@ class DefaultGeocodeServiceManagerTest {
                 new ObjectMapper(),
                 List.of(new PaikkaResultHandler()),
                 i18nService,
-                3,
-                true
+                3
         );
         GeocodeService service = new GeocodeService(9L, "Paikka", "http://paikka.test",
                 true, 0, null, null, GeocoderType.PAIKKA, Map.of(), 1, 1L);
