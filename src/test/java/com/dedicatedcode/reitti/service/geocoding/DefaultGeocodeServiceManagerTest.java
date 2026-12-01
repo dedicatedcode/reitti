@@ -19,8 +19,6 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -211,32 +209,5 @@ class DefaultGeocodeServiceManagerTest {
 
         verify(restTemplate).exchange(contains("http://paikka.test/api/v1/reverse?lat=52.53&lon=13.385&history=merged"),
                 eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
-    }
-
-    @Test
-    void retriesWithoutHistoryWhenTheServiceRejectsIt() {
-        DefaultGeocodeServiceManager manager = new DefaultGeocodeServiceManager(
-                geocodeServiceJdbcService,
-                geocodingResponseJdbcService,
-                nominatimRateLimiter,
-                restTemplate,
-                new ObjectMapper(),
-                List.of(new PaikkaResultHandler()),
-                i18nService,
-                3
-        );
-        GeocodeService service = new GeocodeService(9L, "Paikka", "http://paikka.test",
-                true, 0, null, null, GeocoderType.PAIKKA, Map.of(), 1, 1L);
-        when(geocodeServiceJdbcService.findByEnabledTrueOrderByPriority()).thenReturn(List.of(service));
-        when(restTemplate.exchange(contains("history=merged"), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-                .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST));
-        when(restTemplate.exchange(argThat((String url) -> url != null && !url.contains("history=merged")), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(ResponseEntity.ok("{\"metadata\": {\"historyEnabled\": false}, \"results\": [{\"display_name\": \"Found\"}]}"));
-
-        Optional<GeocodeResult> result = manager.reverseGeocode(SignificantPlace.create(52.53, 13.385), true);
-
-        assertThat(result).isPresent();
-        assertThat(result.get().historySupported()).isFalse();
-        verify(restTemplate).exchange(argThat((String url) -> url != null && !url.contains("history=merged")), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
     }
 }

@@ -80,10 +80,6 @@ public class GeocodeService {
         return additionalParameters;
     }
 
-    public String getUrlTemplate() {
-        return getUrlTemplate(true);
-    }
-
     public boolean isHistoryEnabled() {
         if (type != GeocoderType.PAIKKA) {
             return false;
@@ -94,7 +90,7 @@ public class GeocodeService {
         return !"false".equalsIgnoreCase(additionalParameters.getOrDefault("history", "true"));
     }
 
-    public String getUrlTemplate(boolean allowHistory) {
+    public String getUrlTemplate() {
         return switch (type) {
             case PHOTON -> {
                 String urlTemplate = this.url + "/reverse?lon={lng}&lat={lat}&layer=house&layer=locality";
@@ -114,7 +110,7 @@ public class GeocodeService {
                 if (this.additionalParameters.containsKey("limit")) {
                     urlTemplate += "&limit=" + this.additionalParameters.get("limit");
                 }
-                if (allowHistory && isHistoryEnabled()) {
+                if (isHistoryEnabled()) {
                     urlTemplate += "&history=merged";
                 }
                 yield urlTemplate;

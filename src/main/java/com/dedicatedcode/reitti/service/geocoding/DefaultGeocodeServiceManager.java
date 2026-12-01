@@ -14,7 +14,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -22,7 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,7 +36,6 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     private final List<ResultHandler> resultHandlers;
     private final I18nService i18nService;
     private final int maxErrors;
-    private final Set<Long> historyUnsupportedServices = ConcurrentHashMap.newKeySet();
 
     public DefaultGeocodeServiceManager(GeocodeServiceJdbcService geocodeServiceJdbcService,
                                         GeocodingResponseJdbcService geocodingResponseJdbcService,
@@ -173,23 +170,9 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     }
 
     private List<GeocodeResult> performGeocode(GeocodeService service, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
-        boolean includeHistory = service.isHistoryEnabled() && !isHistoryUnsupported(service);
         String response;
         try {
-            response = callService(service, latitude, longitude, includeHistory);
-        } catch (HttpClientErrorException e) {
-            if (!includeHistory) {
-                recordFailure(service, significantPlace, e, recordResponse);
-                return Collections.emptyList();
-            }
-            logger.info("Geocoding service [{}] does not support historical timelines, retrying without history", service.getName());
-            markHistoryUnsupported(service);
-            try {
-                response = callService(service, latitude, longitude, false);
-            } catch (Exception retryError) {
-                recordFailure(service, significantPlace, retryError, recordResponse);
-                return Collections.emptyList();
-            }
+            response = callService(service, latitude, longitude);
         } catch (Exception e) {
             recordFailure(service, significantPlace, e, recordResponse);
             return Collections.emptyList();
@@ -229,22 +212,8 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         recordError(service);
     }
 
-    private boolean isHistoryUnsupported(GeocodeService service) {
-        return service.getId() != null && historyUnsupportedServices.contains(service.getId());
-    }
-
-    private void markHistoryUnsupported(GeocodeService service) {
-        if (service.getId() != null) {
-            historyUnsupportedServices.add(service.getId());
-        }
-    }
-
     private String callService(GeocodeService service, double latitude, double longitude) {
-        return callService(service, latitude, longitude, false);
-    }
-
-    private String callService(GeocodeService service, double latitude, double longitude, boolean includeHistory) {
-        String url = service.getUrlTemplate(includeHistory)
+        String url = service.getUrlTemplate()
                 .replace("{lat}", String.valueOf(latitude))
                 .replace("{lng}", String.valueOf(longitude));
 
