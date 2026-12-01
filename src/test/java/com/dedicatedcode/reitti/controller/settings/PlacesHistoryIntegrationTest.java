@@ -56,7 +56,9 @@ class PlacesHistoryIntegrationTest {
                 .andExpect(content().string(containsString("Jazz Club Schlot")))
                 .andExpect(content().string(containsString("Kunstfabrik Schlot")))
                 .andExpect(content().string(containsString("2012-01-01")))
-                .andExpect(content().string(containsString("Refresh history")));
+                .andExpect(content().string(containsString("2014-01-01")))
+                .andExpect(content().string(containsString("custom")))
+                .andExpect(content().string(containsString("Name history")));
     }
 
     @Test
@@ -148,5 +150,16 @@ class PlacesHistoryIntegrationTest {
                         .with(csrf()).with(user(user))
                         .param("name", "Hijacked"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void loadsMissingHistoryForAllPlaces() throws Exception {
+        mockMvc.perform(post("/settings/places/load-history").with(csrf()).with(user(user)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Loading place history")));
+
+        testingService.awaitExpected(db -> db.queryForObject(
+                "SELECT COUNT(*) FROM job_meta_data WHERE user_id = ? AND friendly_name = ? AND status = ?",
+                Integer.class, user.getId(), "Load place history", "COMPLETED") == 1, 30);
     }
 }

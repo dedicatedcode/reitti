@@ -169,6 +169,7 @@ public class PlacesSettingsController {
         model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
         model.addAttribute("availableCountries", AvailableCountry.values());
         model.addAttribute("returnUrl", returnUrl);
+        model.addAttribute("historyEntryCount", placeHistoryJdbcService.countByPlace(placeId));
         return "settings/edit-place :: edit-form";
     }
 
@@ -461,6 +462,31 @@ public class PlacesSettingsController {
         return "redirect:" + redirectUrl;
     }
 
+    @PostMapping("/load-history")
+    public String loadPlaceHistory(@AuthenticationPrincipal User user,
+                                   @RequestParam(defaultValue = "0") int page,
+                                   @RequestParam(defaultValue = "") String search,
+                                   Model model) {
+        try {
+            List<SignificantPlace> placesWithoutHistory = placeJdbcService.findWithoutHistory(user);
+            if (placesWithoutHistory.isEmpty()) {
+                model.addAttribute("successMessage", i18nService.translate("places.history.load.none"));
+            } else {
+                this.jobSchedulingService.enqueueTask(bulkReverseGeocodingTask, BulkReverseGeocodingListener.TaskData.historyOnly(user.getUsername()),
+                                                      JobSchedulingService.Metadata.builder()
+                                                              .user(user)
+                                                              .friendlyName("Load place history")
+                                                              .jobType(JobType.REVERSE_GEOCODE).build());
+                model.addAttribute("successMessage", i18nService.translate("places.history.load.success", placesWithoutHistory.size()));
+            }
+        } catch (Exception e) {
+            log.warn("Could not start loading place history for user {}", user.getUsername(), e);
+            model.addAttribute("errorMessage", i18nService.translate("places.history.load.error", e.getMessage()));
+        }
+        getPlacesContent(user, page, search, model);
+        return "settings/places :: places-content";
+    }
+
     @GetMapping("/clear-and-rerun-dialog")
     public String getClearAndRerunDialog(@AuthenticationPrincipal User user,
                                          @RequestParam(defaultValue = "0") int page,
@@ -617,6 +643,7 @@ public class PlacesSettingsController {
             List<PlaceInfo> nearbyPlaces = this.placeJdbcService.findNearbyPlaces(user.getId(), point, 5000.0).stream().map(PlacesSettingsController::convertToPlaceInfo).toList();
             model.addAttribute("availableCountries", AvailableCountry.values());
             model.addAttribute("nearbyPlaces", nearbyPlaces);
+            model.addAttribute("historyEntryCount", placeHistoryJdbcService.countByPlace(placeId));
 
         } catch (Exception e) {
             model.addAttribute("errorMessage", i18nService.translate("message.error.place.update", e.getMessage()));
@@ -634,23 +661,6 @@ public class PlacesSettingsController {
                                      Model model) {
         SignificantPlace place = requirePlace(user, placeId);
         populateHistoryModel(place, parseTimezone(timezone), model);
-        return "fragments/place-history :: history-list";
-    }
-
-    @PostMapping("/{placeId}/history/refresh")
-    public String refreshHistory(@PathVariable Long placeId,
-                                 @RequestParam(defaultValue = "UTC") String timezone,
-                                 @AuthenticationPrincipal User user,
-                                 Model model) {
-        SignificantPlace place = requirePlace(user, placeId);
-        boolean refreshed = placeHistoryService.refresh(user, place);
-        if (refreshed) {
-            statisticsDataVersionService.bump(user.getId());
-            model.addAttribute("successMessage", i18nService.translate("places.history.refresh.success"));
-        } else {
-            model.addAttribute("errorMessage", i18nService.translate("places.history.refresh.error"));
-        }
-        populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
         return "fragments/place-history :: history-list";
     }
 
@@ -763,11 +773,16 @@ public class PlacesSettingsController {
 
     private String periodLabel(PlaceHistoryEntry entry, DateTimeFormatter display) {
         if (entry.validFrom() == null && entry.validTo() == null) {
-            return i18nService.translate("places.history.entry.unknown");
+            return i18nService.translate("places.history.period.all");
         }
-        String from = entry.validFrom() != null ? display.format(entry.validFrom()) : "\u2026";
-        String to = entry.validTo() != null ? display.format(entry.validTo()) : i18nService.translate("places.history.current");
-        return from + " - " + to;
+        if (entry.validFrom() == null) {
+            return i18nService.translate("places.history.period.until", display.format(entry.validTo()));
+        }
+        if (entry.validTo() == null) {
+            return i18nService.translate("places.history.period.since", display.format(entry.validFrom()));
+        }
+        return i18nService.translate("places.history.period.range",
+                display.format(entry.validFrom()), display.format(entry.validTo()));
     }
 
     private Instant parseInstant(String value) {

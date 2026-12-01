@@ -187,6 +187,37 @@
             display: none;
         }
 
+        .history-panel {
+            position: absolute;
+            top: 68px;
+            left: 372px;
+            width: 324px;
+            display: none;
+        }
+
+        .history-panel.active {
+            display: block;
+        }
+
+        .history-panel .history-close {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+        }
+
+        .history-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--color-highlight);
+            font-size: 13px;
+            text-decoration: none;
+        }
+
+        .history-link:hover {
+            text-decoration: underline;
+        }
+
         .geocoding-drawer.active {
             display: block;
         }
@@ -455,6 +486,13 @@
                                     th:selected="${placeType == place.type()}">Type</option>
                         </select>
                     </div>
+
+                    <div class="form-group" th:if="${historyEntryCount != null and historyEntryCount > 1}">
+                        <a href="#" class="history-link" onclick="openHistoryPanel(); return false;">
+                            <span class="lni lni-history"></span>
+                            <span th:text="#{places.history.link(${historyEntryCount})}">History (3 entries)</span>
+                        </a>
+                    </div>
                 </form>
 
                 <div class="polygon-actions">
@@ -500,8 +538,6 @@
     </div>
 
     <div class="sidebar right-panel">
-        <div id="history-section"></div>
-
         <div id="zones-section"
              th:hx-get="@{/settings/places/zones-fragment}"
              hx-trigger="load"
@@ -533,6 +569,8 @@
     <div id="geocoding-drawer" class="sidebar geocoding-drawer">
         <!-- Geocoding response content will be loaded here via HTMX -->
     </div>
+
+    <div id="history-panel" class="sidebar history-panel"></div>
 
     <div id="zone-name-dialog" class="reitti-dialog" role="dialog" aria-hidden="true">
         <div class="reitti-dialog-backdrop"></div>
@@ -1398,21 +1436,31 @@
                 (returnUrl ? '?returnUrl=' + encodeURIComponent(returnUrl) : '');
             window.history.replaceState({}, '', newUrl);
 
-            loadHistoryPanel();
+            closeHistoryPanel();
         });
 
-        function loadHistoryPanel() {
-            const section = document.getElementById('history-section');
-            if (!section) return;
+        function openHistoryPanel() {
+            const panel = document.getElementById('history-panel');
+            if (!panel) return;
             const place = window.currentPlaceData;
-            if (!place || !place.id) {
-                section.innerHTML = '';
-                return;
+            if (!place || !place.id) return;
+            const drawer = document.getElementById('geocoding-drawer');
+            if (drawer) {
+                drawer.classList.remove('active');
+                drawer.innerHTML = '';
             }
+            panel.classList.add('active');
             htmx.ajax('GET', window.contextPath + '/settings/places/' + place.id + '/history-fragment', {
-                target: '#history-section',
+                target: '#history-panel',
                 swap: 'innerHTML'
             });
+        }
+
+        function closeHistoryPanel() {
+            const panel = document.getElementById('history-panel');
+            if (!panel) return;
+            panel.classList.remove('active');
+            panel.innerHTML = '';
         }
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
@@ -1467,6 +1515,7 @@
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id === 'geocoding-drawer') {
+                closeHistoryPanel();
                 const drawer = document.getElementById('geocoding-drawer');
                 drawer.classList.add('active');
 
@@ -1505,7 +1554,6 @@
         });
 
         bindEditControls();
-        loadHistoryPanel();
     </script>
 
 <div id="warningsModal" class="reitti-dialog" role="dialog" aria-hidden="true">

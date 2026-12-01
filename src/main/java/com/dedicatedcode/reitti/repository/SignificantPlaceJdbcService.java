@@ -253,6 +253,15 @@ public class SignificantPlaceJdbcService {
         return jdbcTemplate.query(sql, significantPlaceRowMapper, user.getId());
     }
 
+    public List<SignificantPlace> findWithoutHistory(User user) {
+        String sql = SELECT_COLUMNS + """
+                FROM significant_places_current sp
+                WHERE sp.user_id = ? AND sp.history_status <> 'OK'
+                ORDER BY sp.id
+                """;
+        return jdbcTemplate.query(sql, significantPlaceRowMapper, user.getId());
+    }
+
     public List<SignificantPlace> findAllByUser(User user) {
         String sql = SELECT_COLUMNS + """
                 FROM significant_places_current sp

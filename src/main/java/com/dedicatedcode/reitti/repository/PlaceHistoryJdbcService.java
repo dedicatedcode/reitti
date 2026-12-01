@@ -67,6 +67,13 @@ public class PlaceHistoryJdbcService {
     }
 
     @Transactional(readOnly = true)
+    public int countByPlace(Long placeId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM significant_place_history WHERE place_id = ?", Integer.class, placeId);
+        return count != null ? count : 0;
+    }
+
+    @Transactional(readOnly = true)
     public Optional<PlaceHistoryEntry> findCurrentOsmEntry(Long placeId) {
         List<PlaceHistoryEntry> results = jdbcTemplate.query(SELECT + """
                         WHERE h.place_id = ? AND h.source = 'OSM'
