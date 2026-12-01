@@ -2576,6 +2576,80 @@ button:disabled {
     width: 100%;
     box-sizing: border-box;
 }
+
+@media (max-width: 800px) {
+    #auto-update-user-selection {
+        top: calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 8px);
+        bottom: auto;
+        left: 0;
+        right: auto;
+        padding-left: 8px;
+    }
+
+    #auto-update-user-selection .user-timeline-selection {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding-left: 0;
+    }
+
+    .timeline .user-timeline-selection {
+        display: grid;
+        grid-template-columns: repeat(2, auto);
+        justify-content: start;
+        justify-items: start;
+        align-items: start;
+        column-gap: 16px;
+        row-gap: 8px;
+        padding-left: 8px;
+    }
+
+    #auto-update-user-selection .username,
+    .timeline .user-timeline-selection .username {
+        display: none;
+    }
+
+    #auto-update-user-selection .avatar,
+    .timeline .user-timeline-selection .avatar {
+        width: 40px;
+        height: 40px;
+        font-size: 0.95rem;
+    }
+
+    #auto-update-user-selection .user-follow-badge,
+    .timeline .user-timeline-selection .user-follow-badge {
+        width: 14px;
+        height: 14px;
+        top: -3px;
+        right: -3px;
+        font-size: 0.65rem;
+    }
+
+    #auto-update-user-selection .device-toggle-container,
+    .timeline .user-timeline-selection .device-toggle-container {
+        bottom: -3px;
+        right: -3px;
+    }
+
+    #auto-update-user-selection .device-toggle-btn,
+    .timeline .user-timeline-selection .device-toggle-btn {
+        width: 20px;
+        height: 16px;
+        font-size: 0.6rem;
+    }
+
+    #auto-update-user-selection .device-menu,
+    .timeline .user-timeline-selection .device-menu {
+        top: calc(100% + 6px);
+        left: 0;
+        right: auto;
+        min-width: 0;
+        width: min(220px, calc(100vw - 60px));
+        padding: 8px;
+    }
+}
+
 .user-timeline-section .no-entries {
     color: white;
     padding: 48px;
