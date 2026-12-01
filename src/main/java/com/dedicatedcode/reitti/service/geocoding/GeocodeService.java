@@ -81,6 +81,20 @@ public class GeocodeService {
     }
 
     public String getUrlTemplate() {
+        return getUrlTemplate(true);
+    }
+
+    public boolean isHistoryEnabled() {
+        if (type != GeocoderType.PAIKKA) {
+            return false;
+        }
+        if (additionalParameters == null) {
+            return true;
+        }
+        return !"false".equalsIgnoreCase(additionalParameters.getOrDefault("history", "true"));
+    }
+
+    public String getUrlTemplate(boolean allowHistory) {
         return switch (type) {
             case PHOTON -> {
                 String urlTemplate = this.url + "/reverse?lon={lng}&lat={lat}&layer=house&layer=locality";
@@ -99,6 +113,9 @@ public class GeocodeService {
                 }
                 if (this.additionalParameters.containsKey("limit")) {
                     urlTemplate += "&limit=" + this.additionalParameters.get("limit");
+                }
+                if (allowHistory && isHistoryEnabled()) {
+                    urlTemplate += "&history=merged";
                 }
                 yield urlTemplate;
             }

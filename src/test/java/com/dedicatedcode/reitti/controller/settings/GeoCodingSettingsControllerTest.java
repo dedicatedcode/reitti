@@ -200,4 +200,67 @@ class GeoCodingSettingsControllerTest {
 
         assertThat(geocodeServiceJdbcService.count()).isEqualTo(countBefore);
     }
+
+    @Test
+    void saveService_WithHistoryEnabled_ShouldRequestHistoryFromPaikka() throws Exception {
+        String name = "HistoryOn_" + UUID.randomUUID();
+
+        mockMvc.perform(post("/settings/geocode-services").with(csrf())
+                        .param("name", name)
+                        .param("url", "https://api.paikka.example.com")
+                        .param("type", GeocoderType.PAIKKA.name())
+                        .param("history", "true")
+                        .param("priority", "3")
+                        .with(user(admin)))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("successMessage"));
+
+        GeocodeService created = geocodeServiceJdbcService.findAllByOrderByPriorityAndNameAsc().stream()
+                .filter(service -> service.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+        assertThat(created.getAdditionalParameters()).containsEntry("history", "true");
+        assertThat(created.isHistoryEnabled()).isTrue();
+        assertThat(created.getUrlTemplate()).endsWith("&history=merged");
+    }
+
+    @Test
+    void saveService_WithoutHistory_ShouldNotRequestHistoryFromPaikka() throws Exception {
+        String name = "HistoryOff_" + UUID.randomUUID();
+
+        mockMvc.perform(post("/settings/geocode-services").with(csrf())
+                        .param("name", name)
+                        .param("url", "https://api.paikka.example.com")
+                        .param("type", GeocoderType.PAIKKA.name())
+                        .param("priority", "3")
+                        .with(user(admin)))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("successMessage"));
+
+        GeocodeService created = geocodeServiceJdbcService.findAllByOrderByPriorityAndNameAsc().stream()
+                .filter(service -> service.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+        assertThat(created.getAdditionalParameters()).containsEntry("history", "false");
+        assertThat(created.isHistoryEnabled()).isFalse();
+        assertThat(created.getUrlTemplate()).doesNotContain("history");
+    }
+
+    @Test
+    void editForm_ShouldOfferHistoryCheckboxCheckedByDefault() throws Exception {
+        GeocodeService existing = geocodeServiceJdbcService.save(new GeocodeService(
+                "HistoryDefault_" + UUID.randomUUID(),
+                "https://api.paikka.example.com",
+                true, 0, null, null,
+                GeocoderType.PAIKKA, 1, Map.of("limit", "5")
+        ));
+
+        mockMvc.perform(get("/settings/geocode-services/type-fields")
+                        .param("type", GeocoderType.PAIKKA.name())
+                        .param("id", existing.getId().toString())
+                        .with(user(admin)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"history\"")))
+                .andExpect(content().string(containsString("checked=\"checked\"")));
+    }
 }

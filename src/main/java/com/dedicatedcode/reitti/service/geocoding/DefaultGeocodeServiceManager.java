@@ -173,7 +173,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     }
 
     private List<GeocodeResult> performGeocode(GeocodeService service, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
-        boolean includeHistory = shouldIncludeHistory(service);
+        boolean includeHistory = service.isHistoryEnabled() && !isHistoryUnsupported(service);
         String response;
         try {
             response = callService(service, latitude, longitude, includeHistory);
@@ -229,11 +229,8 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         recordError(service);
     }
 
-    private boolean shouldIncludeHistory(GeocodeService service) {
-        if (service.getType() != GeocoderType.PAIKKA) {
-            return false;
-        }
-        return service.getId() == null || !historyUnsupportedServices.contains(service.getId());
+    private boolean isHistoryUnsupported(GeocodeService service) {
+        return service.getId() != null && historyUnsupportedServices.contains(service.getId());
     }
 
     private void markHistoryUnsupported(GeocodeService service) {
@@ -247,12 +244,9 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     }
 
     private String callService(GeocodeService service, double latitude, double longitude, boolean includeHistory) {
-        String url = service.getUrlTemplate()
+        String url = service.getUrlTemplate(includeHistory)
                 .replace("{lat}", String.valueOf(latitude))
                 .replace("{lng}", String.valueOf(longitude));
-        if (includeHistory) {
-            url += "&history=merged";
-        }
 
         logger.info("Geocoding with service [{} ({})] using URL: [{}]", service.getName(), service.getType(), url);
 

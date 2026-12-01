@@ -24,7 +24,27 @@ class GeocodeServiceTest {
         GeocodeService service = new GeocodeService("Paikka", "https://geo.example.com", true, 0, null, null, GeocoderType.PAIKKA, 1, params);
         String template = service.getUrlTemplate();
         
-        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&lang=fi&limit=5", template);
+        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&lang=fi&limit=5&history=merged", template);
+    }
+
+    @Test
+    void testGetUrlTemplatePaikkaWithoutHistory() {
+        Map<String, String> params = Map.of("language", "fi", "limit", "5", "history", "false");
+        GeocodeService service = new GeocodeService("Paikka", "https://geo.example.com", true, 0, null, null, GeocoderType.PAIKKA, 1, params);
+
+        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&lang=fi&limit=5", service.getUrlTemplate());
+        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&lang=fi&limit=5", service.getUrlTemplate(false));
+        assertEquals(false, service.isHistoryEnabled());
+    }
+
+    @Test
+    void testGetUrlTemplatePaikkaHistoryDisabledForSingleRequest() {
+        Map<String, String> params = Map.of("limit", "5");
+        GeocodeService service = new GeocodeService("Paikka", "https://geo.example.com", true, 0, null, null, GeocoderType.PAIKKA, 1, params);
+
+        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&limit=5&history=merged", service.getUrlTemplate());
+        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&limit=5", service.getUrlTemplate(false));
+        assertEquals(true, service.isHistoryEnabled());
     }
 
     @Test
