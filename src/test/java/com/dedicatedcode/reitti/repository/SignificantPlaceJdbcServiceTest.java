@@ -33,6 +33,9 @@ class SignificantPlaceJdbcServiceTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private PlaceHistoryJdbcService placeHistoryJdbcService;
+
     private final GeometryFactory geometryFactory = new GeometryFactory();
     private User testUser;
     private User otherUser;
@@ -150,7 +153,9 @@ class SignificantPlaceJdbcServiceTest {
         );
 
         // When
-        SignificantPlace result = significantPlaceJdbcService.update(testUser, updatedPlace);
+        placeHistoryJdbcService.replaceCurrentOsmValues(created.getId(), updatedPlace.getName(),
+                updatedPlace.getAddress(), updatedPlace.getCity(), updatedPlace.getCountryCode());
+        SignificantPlace result = significantPlaceJdbcService.updatePlaceSettings(testUser, updatedPlace);
 
         // Then
         assertThat(result.getName()).isEqualTo("Updated Name");
@@ -168,7 +173,7 @@ class SignificantPlaceJdbcServiceTest {
         SignificantPlace created = significantPlaceJdbcService.create(testUser, originalPlace);
 
         // When
-        assertThatThrownBy(() -> significantPlaceJdbcService.update(otherUser, created.withName("Hijacked")));
+        assertThatThrownBy(() -> significantPlaceJdbcService.updatePlaceSettings(otherUser, created.withName("Hijacked")));
 
         // Then
         assertThat(significantPlaceJdbcService.findById(created.getId()).orElseThrow().getName()).isEqualTo("Original");
@@ -259,7 +264,7 @@ class SignificantPlaceJdbcServiceTest {
                 true, // geocoded = true
                 created1.getVersion()
         );
-        significantPlaceJdbcService.update(testUser, updated);
+        significantPlaceJdbcService.updatePlaceSettings(testUser, updated);
 
         // When
         List<SignificantPlace> nonGeocoded = significantPlaceJdbcService.findNonGeocodedByUser(testUser);
@@ -386,7 +391,9 @@ class SignificantPlaceJdbcServiceTest {
         );
 
         // When
-        SignificantPlace result = significantPlaceJdbcService.update(testUser, updatedPlace);
+        placeHistoryJdbcService.replaceCurrentOsmValues(created.getId(), updatedPlace.getName(),
+                updatedPlace.getAddress(), updatedPlace.getCity(), updatedPlace.getCountryCode());
+        SignificantPlace result = significantPlaceJdbcService.updatePlaceSettings(testUser, updatedPlace);
 
         // Then
         assertThat(result.getPolygon()).isNotNull();
@@ -441,7 +448,9 @@ class SignificantPlaceJdbcServiceTest {
         );
 
         // When
-        SignificantPlace result = significantPlaceJdbcService.update(testUser, updatedPlace);
+        placeHistoryJdbcService.replaceCurrentOsmValues(created.getId(), updatedPlace.getName(),
+                updatedPlace.getAddress(), updatedPlace.getCity(), updatedPlace.getCountryCode());
+        SignificantPlace result = significantPlaceJdbcService.updatePlaceSettings(testUser, updatedPlace);
 
         // Then
         assertThat(result.getPolygon()).isNull();
@@ -501,7 +510,9 @@ class SignificantPlaceJdbcServiceTest {
         );
 
         // When
-        SignificantPlace result = significantPlaceJdbcService.update(testUser, updatedPlace);
+        placeHistoryJdbcService.replaceCurrentOsmValues(created.getId(), updatedPlace.getName(),
+                updatedPlace.getAddress(), updatedPlace.getCity(), updatedPlace.getCountryCode());
+        SignificantPlace result = significantPlaceJdbcService.updatePlaceSettings(testUser, updatedPlace);
 
         // Then
         assertThat(result.getPolygon()).isNotNull();

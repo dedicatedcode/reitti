@@ -5,6 +5,7 @@ import com.dedicatedcode.reitti.TestingService;
 import com.dedicatedcode.reitti.dto.PlaceInfo;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
+import com.dedicatedcode.reitti.repository.PlaceHistoryJdbcService;
 import com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,8 @@ class PlacesGeocodingExecutionTest {
 
     @Autowired
     private SignificantPlaceJdbcService placeJdbcService;
+    @Autowired
+    private PlaceHistoryJdbcService placeHistoryJdbcService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -110,7 +113,7 @@ class PlacesGeocodingExecutionTest {
     void clearAndRerun_AsRegularUser_ShouldOnlyClearOwnPlaces() throws Exception {
         User testUser = testingService.randomUser();
         SignificantPlace ownPlace = testingService.newSignificantPlace(testUser, 53.3, 9.4, "Own Geocoded");
-        placeJdbcService.update(testUser, ownPlace.withGeocoded(true).withAddress("Own Address"));
+        placeJdbcService.updatePlaceSettings(testUser, ownPlace.withGeocoded(true));
 
         mockMvc.perform(post("/settings/places/clear-and-rerun").with(csrf()).with(user(testUser)))
                 .andExpect(status().isOk())
@@ -133,7 +136,8 @@ class PlacesGeocodingExecutionTest {
         User testUser = testingService.randomUser();
         User otherUser = testingService.randomUser();
         SignificantPlace otherPlace = testingService.newSignificantPlace(otherUser, 48.5, 11.5, "Other Geocoded");
-        placeJdbcService.update(otherUser, otherPlace.withGeocoded(true).withAddress("Other Address"));
+        placeHistoryJdbcService.replaceCurrentOsmValues(otherPlace.getId(), otherPlace.getName(), "Other Address", null, null);
+        placeJdbcService.updatePlaceSettings(otherUser, otherPlace.withGeocoded(true));
 
         mockMvc.perform(post("/settings/places/clear-and-rerun").with(csrf()).with(user(testUser)))
                 .andExpect(status().isOk())

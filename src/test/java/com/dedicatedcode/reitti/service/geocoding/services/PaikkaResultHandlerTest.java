@@ -65,4 +65,47 @@ class PaikkaResultHandlerTest {
         assertEquals("Sofia Spa", label, "Expected a shop, but got: " + label);
         assertEquals(SignificantPlace.PlaceType.OTHER, result.getFirst().placeType());
     }
+
+    @Test
+    void parsesHistoryTimelineAndIdentity() throws Exception {
+        InputStream is = getClass().getResourceAsStream("/data/geocoding/paikka/history_merged.json");
+        assertNotNull(is, "Test resource not found");
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(is));
+
+        assertFalse(results.isEmpty());
+        GeocodeResult result = results.getFirst();
+        assertNotNull(result.identity());
+        assertEquals("node", result.identity().osmType());
+        assertEquals(1731268880L, result.identity().osmId());
+        assertEquals(11L, result.identity().osmVersion());
+        assertTrue(result.historySupported());
+        assertFalse(result.historyTruncated());
+
+        assertEquals(9, result.history().size());
+        assertEquals("Jazz Club Sclot", result.history().getFirst().name());
+        assertEquals(java.time.Instant.parse("2012-04-25T23:46:46Z"), result.history().getFirst().validFrom());
+        assertEquals("Kunstfabrik Schlot", result.history().getLast().name());
+        assertNull(result.history().getLast().validTo());
+        assertEquals("Schlegelstraße 26, 10115 Berlin", result.history().getFirst().address());
+    }
+
+    @Test
+    void doesNotFailWithoutHistorySupport() throws Exception {
+        String json = """
+                {
+                  "metadata": {"historyEnabled": false},
+                  "results": [
+                    {"display_name": "Plain", "type": "shop", "distance_km": 0.1}
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(json));
+
+        assertFalse(results.isEmpty());
+        assertFalse(results.getFirst().historySupported());
+        assertNull(results.getFirst().identity());
+        assertTrue(results.getFirst().history().isEmpty());
+    }
 }
