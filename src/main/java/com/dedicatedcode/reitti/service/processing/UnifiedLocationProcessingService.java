@@ -873,12 +873,15 @@ public class UnifiedLocationProcessingService {
         if (override.isPresent()) {
             logger.info("Found override for user [{}] and location [{}], using override information: {}", user.getUsername(), point, override.get());
             significantPlace = significantPlace
-                    .withName(override.get().name())
                     .withType(override.get().category())
                     .withTimezone(override.get().timezone())
                     .withPolygon(override.get().polygon());
         }
         significantPlace = previewId == null ? this.significantPlaceJdbcService.create(user, significantPlace) : this.previewSignificantPlaceJdbcService.create(user, previewId, significantPlace);
+        if (previewId == null && override.isPresent()) {
+            this.significantPlaceOverrideJdbcService.attachToPlace(user, significantPlace);
+            significantPlace = this.significantPlaceJdbcService.findById(significantPlace.getId()).orElse(significantPlace);
+        }
         publishSignificantPlaceCreatedEvent(user, significantPlace, previewId, traceId, parentJobId);
         return significantPlace;
     }

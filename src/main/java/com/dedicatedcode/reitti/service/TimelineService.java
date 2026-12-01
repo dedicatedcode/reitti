@@ -28,19 +28,22 @@ public class TimelineService {
     private final PreviewTripJdbcService previewTripJdbcService;
     private final UserSettingsJdbcService userSettingsJdbcService;
     private final I18nService i18n;
+    private final PlaceNameResolver placeNameResolver;
 
     public TimelineService(ProcessedVisitJdbcService processedVisitJdbcService,
                            PreviewProcessedVisitJdbcService previewProcessedVisitJdbcService,
                            TripJdbcService tripJdbcService,
                            PreviewTripJdbcService previewTripJdbcService,
                            UserSettingsJdbcService userSettingsJdbcService,
-                           I18nService i18n) {
+                           I18nService i18n,
+                           PlaceNameResolver placeNameResolver) {
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.previewProcessedVisitJdbcService = previewProcessedVisitJdbcService;
         this.tripJdbcService = tripJdbcService;
         this.previewTripJdbcService = previewTripJdbcService;
         this.userSettingsJdbcService = userSettingsJdbcService;
         this.i18n = i18n;
+        this.placeNameResolver = placeNameResolver;
     }
 
     public List<SingleTimelineEntry> buildTimelineEntries(User user, String previewId, ZoneId userTimeZone, LocalDate selectedDate, Instant startOfDay, Instant endOfDay, boolean ownData) {
@@ -86,6 +89,8 @@ public class TimelineService {
                 entry.setResourceId(visit.getId());
                 entry.setType(SingleTimelineEntry.Type.VISIT);
                 entry.setPlace(place);
+                entry.setDisplayName(placeNameResolver.displayName(place, visit.getStartTime()));
+                entry.setCurrentName(placeNameResolver.fallbackName(place));
                 entry.setStartTime(visit.getStartTime());
                 entry.setStartTimezone(visit.getPlace().getTimezone());
                 entry.setEndTime(visit.getEndTime());

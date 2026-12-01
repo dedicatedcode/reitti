@@ -1242,6 +1242,12 @@ tr:hover {
     text-shadow: 0px 0px 0px white, 2px 2px 0px #24201c, 1px 1px 0 #171414;
 }
 
+.timeline-entry .place-name-container .place-formerly {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-left: 0.35rem;
+}
+
 .timeline-container .aggregated-entry .timeline-agg-section {
     padding: 8px 16px;
     min-width: 0;

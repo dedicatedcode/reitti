@@ -142,8 +142,8 @@ public class StatisticsController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         SignificantPlace place = placeJdbcService.findById(placeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        SignificantPlace updated = placeJdbcService.update(user, place.withType(SignificantPlace.PlaceType.HOME));
-        placeOverrideJdbcService.insertOverride(user, updated);
+        SignificantPlace updated = placeJdbcService.updatePlaceSettings(user, place.withType(SignificantPlace.PlaceType.HOME));
+        placeOverrideJdbcService.insertTypeOverride(user, updated);
         dataVersionService.bump(user.getId());
         return report(user, period, null, timezone, null, null, model);
     }

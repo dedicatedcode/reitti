@@ -24,11 +24,14 @@ public interface ResultHandler {
                     postcode,
                     district,
                     countryCode != null ? countryCode.toLowerCase() : null,
-                    determinPlaceType(placeTypeValue, subtypeValue));
+                    determinePlaceType(placeTypeValue, subtypeValue));
     }
 
-    private SignificantPlace.PlaceType determinPlaceType(String osmValue, String subtype) {
+    default SignificantPlace.PlaceType determinePlaceType(String osmValue, String subtype) {
         String valueToCheck = (subtype != null && !subtype.isBlank()) ? subtype : osmValue;
+        if (valueToCheck == null) {
+            return SignificantPlace.PlaceType.OTHER;
+        }
 
         return switch (valueToCheck) {
             case "office", "commercial", "industrial", "warehouse", "retail" -> SignificantPlace.PlaceType.WORK;

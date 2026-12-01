@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -21,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +38,8 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     private final List<ResultHandler> resultHandlers;
     private final I18nService i18nService;
     private final int maxErrors;
+    private final boolean historyEnabled;
+    private final Set<Long> historyUnsupportedServices = ConcurrentHashMap.newKeySet();
 
     public DefaultGeocodeServiceManager(GeocodeServiceJdbcService geocodeServiceJdbcService,
                                         GeocodingResponseJdbcService geocodingResponseJdbcService,
@@ -44,7 +48,8 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
                                         ObjectMapper objectMapper,
                                         List<ResultHandler> resultHandlers,
                                         I18nService i18nService,
-                                        @Value("${reitti.geocoding.max-errors}") int maxErrors) {
+                                        @Value("${reitti.geocoding.max-errors}") int maxErrors,
+                                        @Value("${reitti.geocoding.history.enabled:false}") boolean historyEnabled) {
         this.geocodeServiceJdbcService = geocodeServiceJdbcService;
         this.geocodingResponseJdbcService = geocodingResponseJdbcService;
         this.nominatimRateLimiter = nominatimRateLimiter;
@@ -53,6 +58,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         this.resultHandlers = resultHandlers;
         this.i18nService = i18nService;
         this.maxErrors = maxErrors;
+        this.historyEnabled = historyEnabled;
     }
 
     @Transactional
@@ -170,52 +176,86 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     }
 
     private List<GeocodeResult> performGeocode(GeocodeService service, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
+        boolean includeHistory = shouldIncludeHistory(service);
+        String response;
         try {
-            String response = callService(service, latitude, longitude);
+            response = callService(service, latitude, longitude, includeHistory);
+        } catch (HttpClientErrorException e) {
+            if (!includeHistory) {
+                recordFailure(service, significantPlace, e, recordResponse);
+                return Collections.emptyList();
+            }
+            logger.info("Geocoding service [{}] does not support historical timelines, retrying without history", service.getName());
+            markHistoryUnsupported(service);
+            try {
+                response = callService(service, latitude, longitude, false);
+            } catch (Exception retryError) {
+                recordFailure(service, significantPlace, retryError, recordResponse);
+                return Collections.emptyList();
+            }
+        } catch (Exception e) {
+            recordFailure(service, significantPlace, e, recordResponse);
+            return Collections.emptyList();
+        }
+
+        try {
             List<GeocodeResult> geocodeResult = extractGeoCodeResult(service.getType(), response);
-            if (recordResponse && !geocodeResult.isEmpty()) {
+            if (recordResponse) {
                 geocodingResponseJdbcService.insert(new GeocodingResponse(
                         significantPlace.getId(),
                         response,
                         service.getName(),
                         Instant.now(),
-                        GeocodingResponse.GeocodingStatus.SUCCESS,
-                        null
-                ));
-            } else if (recordResponse){
-                geocodingResponseJdbcService.insert(new GeocodingResponse(
-                        significantPlace.getId(),
-                        response,
-                        service.getName(),
-                        Instant.now(),
-                        GeocodingResponse.GeocodingStatus.ZERO_RESULTS,
+                        geocodeResult.isEmpty() ? GeocodingResponse.GeocodingStatus.ZERO_RESULTS : GeocodingResponse.GeocodingStatus.SUCCESS,
                         null
                 ));
             }
             return geocodeResult;
-
         } catch (Exception e) {
-            logger.error("Failed to call geocoding service [{}]: [{}]", service.getName(), e.getMessage());
-            GeocodingResponse.GeocodingStatus status = determineErrorStatus(e);
-            if (recordResponse) {
-                geocodingResponseJdbcService.insert(new GeocodingResponse(
-                        significantPlace.getId(),
-                        null,
-                        service.getName(),
-                        Instant.now(),
-                        status,
-                        e.getMessage()
-                ));
-            }
-            recordError(service);
+            recordFailure(service, significantPlace, e, recordResponse);
+            return Collections.emptyList();
         }
-        return Collections.emptyList();
+    }
+
+    private void recordFailure(GeocodeService service, SignificantPlace significantPlace, Exception e, boolean recordResponse) {
+        logger.error("Failed to call geocoding service [{}]: [{}]", service.getName(), e.getMessage());
+        if (recordResponse) {
+            geocodingResponseJdbcService.insert(new GeocodingResponse(
+                    significantPlace.getId(),
+                    null,
+                    service.getName(),
+                    Instant.now(),
+                    determineErrorStatus(e),
+                    e.getMessage()
+            ));
+        }
+        recordError(service);
+    }
+
+    private boolean shouldIncludeHistory(GeocodeService service) {
+        if (!historyEnabled || service.getType() != GeocoderType.PAIKKA) {
+            return false;
+        }
+        return service.getId() == null || !historyUnsupportedServices.contains(service.getId());
+    }
+
+    private void markHistoryUnsupported(GeocodeService service) {
+        if (service.getId() != null) {
+            historyUnsupportedServices.add(service.getId());
+        }
     }
 
     private String callService(GeocodeService service, double latitude, double longitude) {
+        return callService(service, latitude, longitude, false);
+    }
+
+    private String callService(GeocodeService service, double latitude, double longitude, boolean includeHistory) {
         String url = service.getUrlTemplate()
                 .replace("{lat}", String.valueOf(latitude))
                 .replace("{lng}", String.valueOf(longitude));
+        if (includeHistory) {
+            url += "&history=merged";
+        }
 
         logger.info("Geocoding with service [{} ({})] using URL: [{}]", service.getName(), service.getType(), url);
 

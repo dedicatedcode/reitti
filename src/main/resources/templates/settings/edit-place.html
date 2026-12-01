@@ -290,6 +290,45 @@
             margin: 0;
         }
 
+        .history-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px;
+            border-bottom: 1px solid #525252;
+        }
+
+        .history-row-current .zone-name {
+            color: var(--color-highlight);
+        }
+
+        .history-row-head {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .history-period {
+            color: var(--color-text-white);
+            opacity: 0.75;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .history-source {
+            color: var(--color-text-white);
+            opacity: 0.8;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .history-entry-form summary {
+            color: var(--color-text-white);
+            opacity: 0.8;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
         .suppressed-visit-row {
             display: flex;
             justify-content: space-between;
@@ -461,6 +500,8 @@
     </div>
 
     <div class="sidebar right-panel">
+        <div id="history-section"></div>
+
         <div id="zones-section"
              th:hx-get="@{/settings/places/zones-fragment}"
              hx-trigger="load"
@@ -1356,7 +1397,23 @@
             const newUrl = window.contextPath + '/settings/places/' + place.id + '/edit' +
                 (returnUrl ? '?returnUrl=' + encodeURIComponent(returnUrl) : '');
             window.history.replaceState({}, '', newUrl);
+
+            loadHistoryPanel();
         });
+
+        function loadHistoryPanel() {
+            const section = document.getElementById('history-section');
+            if (!section) return;
+            const place = window.currentPlaceData;
+            if (!place || !place.id) {
+                section.innerHTML = '';
+                return;
+            }
+            htmx.ajax('GET', window.contextPath + '/settings/places/' + place.id + '/history-fragment', {
+                target: '#history-section',
+                swap: 'innerHTML'
+            });
+        }
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id !== 'suppressed-section') return;
@@ -1448,6 +1505,7 @@
         });
 
         bindEditControls();
+        loadHistoryPanel();
     </script>
 
 <div id="warningsModal" class="reitti-dialog" role="dialog" aria-hidden="true">

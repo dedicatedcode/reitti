@@ -1,12 +1,13 @@
 package com.dedicatedcode.reitti.model.geo;
 
 import java.io.Serializable;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 
 public class SignificantPlace implements Serializable {
-    
+
     private final Long id;
     private final String name;
     private final String address;
@@ -19,6 +20,11 @@ public class SignificantPlace implements Serializable {
     private final ZoneId timezone;
     private final boolean geocoded;
     private final Long version;
+    private final PlaceIdentity identity;
+    private final HistoryStatus historyStatus;
+    private final boolean historyTruncated;
+    private final Instant historySyncedAt;
+    private final boolean nameOverridden;
 
     public static SignificantPlace create(Double latitude, Double longitude) {
         return new SignificantPlace(null, null, null, null, null, latitude, longitude, null, PlaceType.OTHER, ZoneId.systemDefault(), false, 1L);
@@ -34,6 +40,25 @@ public class SignificantPlace implements Serializable {
                             PlaceType type, ZoneId timezone,
                             boolean geocoded,
                             Long version) {
+        this(id, name, address, city, countryCode, latitudeCentroid, longitudeCentroid, polygon, type, timezone,
+                geocoded, version, null, HistoryStatus.NONE, false, null, false);
+    }
+
+    public SignificantPlace(Long id,
+                            String name,
+                            String address,
+                            String city,
+                            String countryCode,
+                            Double latitudeCentroid,
+                            Double longitudeCentroid, List<GeoPoint> polygon,
+                            PlaceType type, ZoneId timezone,
+                            boolean geocoded,
+                            Long version,
+                            PlaceIdentity identity,
+                            HistoryStatus historyStatus,
+                            boolean historyTruncated,
+                            Instant historySyncedAt,
+                            boolean nameOverridden) {
         this.id = id;
         this.name = name;
         this.address = address;
@@ -46,6 +71,11 @@ public class SignificantPlace implements Serializable {
         this.timezone = timezone;
         this.geocoded = geocoded;
         this.version = version;
+        this.identity = identity;
+        this.historyStatus = historyStatus;
+        this.historyTruncated = historyTruncated;
+        this.historySyncedAt = historySyncedAt;
+        this.nameOverridden = nameOverridden;
     }
 
     public Long getId() {
@@ -85,56 +115,96 @@ public class SignificantPlace implements Serializable {
     }
 
     public boolean isGeocoded() {
-        return geocoded; 
+        return geocoded;
     }
 
     public Long getVersion() {
         return version;
     }
-    
+
+    public PlaceIdentity getIdentity() {
+        return identity;
+    }
+
+    public HistoryStatus getHistoryStatus() {
+        return historyStatus;
+    }
+
+    public boolean isHistoryTruncated() {
+        return historyTruncated;
+    }
+
+    public Instant getHistorySyncedAt() {
+        return historySyncedAt;
+    }
+
+    public boolean isNameOverridden() {
+        return nameOverridden;
+    }
+
     // Wither methods
     public SignificantPlace withGeocoded(boolean geocoded) {
-        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withName(String name) {
-        return new SignificantPlace(this.id, name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withAddress(String address) {
-        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withCountryCode(String countryCode) {
-        return new SignificantPlace(this.id, this.name, this.address, city, countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withType(PlaceType type) {
-        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withId(Long id) {
-        return new SignificantPlace(id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withTimezone(ZoneId timezone) {
-        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withCity(String city) {
-        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withPolygon(List<GeoPoint> polygon) {
-        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withLatitudeCentroid(Double latitudeCentroid) {
-        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, latitudeCentroid, this.longitudeCentroid, this.polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, latitudeCentroid, this.longitudeCentroid, this.polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
     }
 
     public SignificantPlace withLongitudeCentroid(Double longitudeCentroid) {
-        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, longitudeCentroid, this.polygon, this.type, timezone, this.geocoded, this.version);
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, longitudeCentroid, this.polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
+    }
+
+    public SignificantPlace withIdentity(PlaceIdentity identity) {
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
+    }
+
+    public SignificantPlace withHistoryStatus(HistoryStatus historyStatus) {
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, historyStatus, this.historyTruncated, this.historySyncedAt, this.nameOverridden);
+    }
+
+    public SignificantPlace withHistoryTruncated(boolean historyTruncated) {
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, historyTruncated, this.historySyncedAt, this.nameOverridden);
+    }
+
+    public SignificantPlace withHistorySyncedAt(Instant historySyncedAt) {
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, historySyncedAt, this.nameOverridden);
+    }
+
+    public SignificantPlace withNameOverridden(boolean nameOverridden) {
+        return new SignificantPlace(this.id, this.name, this.address, city, this.countryCode, this.latitudeCentroid, this.longitudeCentroid, polygon, this.type, timezone, this.geocoded, this.version, this.identity, this.historyStatus, this.historyTruncated, this.historySyncedAt, nameOverridden);
     }
 
     @Override
@@ -159,6 +229,15 @@ public class SignificantPlace implements Serializable {
 
     public String getCity() {
         return this.city;
+    }
+
+    public enum HistoryStatus {
+        NONE,
+        OK,
+        UNSUPPORTED
+    }
+
+    public record PlaceIdentity(String osmType, Long osmId, Long osmVersion) implements Serializable {
     }
 
     public enum PlaceType {

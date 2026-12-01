@@ -1,11 +1,15 @@
 package com.dedicatedcode.reitti.service.geocoding.services;
 
+import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
+import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Service
@@ -22,6 +26,8 @@ public class PaikkaResultHandler implements ResultHandler{
 
         List<JsonNode> resultList = new ArrayList<>();
         resultsNode.forEach(resultList::add);
+
+        boolean historySupported = root.path("metadata").path("historyEnabled").asBoolean(false);
 
         List<JsonNode> results = resultList.stream()
                 .sorted(Comparator.comparing(this::hasValidName, Comparator.reverseOrder())
@@ -47,7 +53,7 @@ public class PaikkaResultHandler implements ResultHandler{
                 if (level.path("level").asInt() == 2) countryCode = level.path("country_code").asText();
             }
 
-            return createGeoCodeResult(
+            GeocodeResult result = createGeoCodeResult(
                     label,
                     street.trim(),
                     houseNumber,
@@ -58,7 +64,110 @@ public class PaikkaResultHandler implements ResultHandler{
                     best.path("type").asText(),
                     best.path("subtype").asText()
             );
+
+            return result.withHistory(
+                    readIdentity(best),
+                    readHistory(best),
+                    historySupported,
+                    best.path("history_truncated").asBoolean(false));
         }).filter(Objects::nonNull).toList();
+    }
+
+    private SignificantPlace.PlaceIdentity readIdentity(JsonNode node) {
+        String osmType = node.path("osm_type").asText("");
+        long osmId = node.path("id").asLong(0);
+        if (!StringUtils.hasText(osmType) || osmId <= 0) {
+            return null;
+        }
+        return new SignificantPlace.PlaceIdentity(osmType, osmId, latestVersion(node.path("history")));
+    }
+
+    private Long latestVersion(JsonNode history) {
+        Long version = null;
+        for (JsonNode entry : history) {
+            long value = entry.path("version").asLong(0);
+            if (value > 0 && (version == null || value > version)) {
+                version = value;
+            }
+        }
+        return version;
+    }
+
+    private List<PlaceHistoryEntry> readHistory(JsonNode node) {
+        JsonNode history = node.path("history");
+        if (!history.isArray() || history.isEmpty()) {
+            return List.of();
+        }
+        List<PlaceHistoryEntry> entries = new ArrayList<>(history.size());
+        for (JsonNode entry : history) {
+            entries.add(new PlaceHistoryEntry(
+                    null,
+                    null,
+                    readInstant(entry.path("valid_from")),
+                    readInstant(entry.path("valid_to")),
+                    readName(entry.path("names")),
+                    readAddress(entry.path("address")),
+                    entry.path("address").path("city").asText(null),
+                    null,
+                    entry.path("subtype").asText(null),
+                    PlaceHistoryEntry.Source.OSM,
+                    entry.path("version").asLong(0) > 0 ? entry.path("version").asLong() : null,
+                    1L));
+        }
+        return entries;
+    }
+
+    private Instant readInstant(JsonNode node) {
+        if (node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        String value = node.asText("");
+        if (!StringUtils.hasText(value) || "null".equals(value)) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private String readName(JsonNode names) {
+        if (!names.isObject()) {
+            return null;
+        }
+        String defaultName = names.path("default").asText("");
+        if (StringUtils.hasText(defaultName)) {
+            return defaultName;
+        }
+        for (Map.Entry<String, JsonNode> field : names.properties()) {
+            String value = field.getValue().asText("");
+            if (StringUtils.hasText(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String readAddress(JsonNode address) {
+        if (!address.isObject()) {
+            return null;
+        }
+        String street = address.path("street").asText("").trim();
+        String houseNumber = address.path("house_number").asText("").trim();
+        String postcode = address.path("postcode").asText("").trim();
+        String city = address.path("city").asText("").trim();
+
+        List<String> parts = new ArrayList<>();
+        String streetLine = (street + " " + houseNumber).trim();
+        if (!streetLine.isEmpty()) {
+            parts.add(streetLine);
+        }
+        String cityLine = (postcode + " " + city).trim();
+        if (!cityLine.isEmpty()) {
+            parts.add(cityLine);
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
     private boolean hasValidName(JsonNode node) {

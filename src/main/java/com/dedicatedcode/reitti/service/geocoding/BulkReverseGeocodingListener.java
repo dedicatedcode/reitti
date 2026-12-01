@@ -60,9 +60,9 @@ public class BulkReverseGeocodingListener implements Job {
             int clearProcessed = 0;
             for (SignificantPlace place : allPlaces) {
                 try {
-                    SignificantPlace clearedPlace = place.withGeocoded(false).withAddress(null);
+                    SignificantPlace clearedPlace = place.withGeocoded(false);
                     significantPlaceOverrideJdbcService.clear(user, clearedPlace);
-                    significantPlaceJdbcService.update(user, clearedPlace);
+                    significantPlaceJdbcService.updatePlaceSettings(user, clearedPlace);
                 } catch (Exception e) {
                     logger.error("Error during clearing geocoding data for place ID: {}", place.getId(), e);
                 }
