@@ -329,10 +329,6 @@
             border-bottom: 1px solid #525252;
         }
 
-        .history-row-current .zone-name {
-            color: var(--color-highlight);
-        }
-
         .history-row-head {
             display: flex;
             align-items: baseline;
@@ -341,9 +337,8 @@
 
         .history-period {
             color: var(--color-text-white);
-            opacity: 0.75;
+            opacity: 0.65;
             font-size: 12px;
-            white-space: nowrap;
         }
 
         .history-source {
@@ -354,10 +349,19 @@
         }
 
         .history-entry-form summary {
-            color: var(--color-text-white);
-            opacity: 0.8;
-            font-size: 12px;
+            list-style: none;
+            width: fit-content;
+            color: var(--color-highlight);
+            font-size: 13px;
             cursor: pointer;
+        }
+
+        .history-entry-form summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .history-entry-form summary:hover {
+            text-decoration: underline;
         }
 
         .suppressed-visit-row {

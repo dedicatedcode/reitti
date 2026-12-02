@@ -15,15 +15,11 @@
         <p class="zone-draw-hint" th:if="${historyTruncated}" th:text="#{places.history.truncated}">Older entries are not available.</p>
         <p class="zones-empty" th:if="${historyEntries.isEmpty()}" th:text="#{places.history.none}">No name history is known for this place.</p>
 
-        <div class="history-row" th:each="entry : ${historyEntries}" th:attr="data-history-id=${entry.id()}"
-             th:classappend="${entry.current()} ? 'history-row-current'">
+        <div class="history-row" th:each="entry : ${historyEntries}" th:attr="data-history-id=${entry.id()}">
+            <div class="history-period" th:text="${entry.periodLabel()}">since 2010</div>
             <div class="history-row-head">
-                <span class="history-period" th:text="${entry.periodLabel()}">since 2010</span>
                 <span class="zone-name" th:text="${entry.name() ?: '—'}">Name</span>
-            </div>
-            <div class="history-row-head">
                 <span class="history-source" th:if="${entry.editable()}" th:text="#{places.history.source.user}">custom</span>
-                <span class="history-source" th:if="${entry.current()}" th:text="#{places.history.current}">current</span>
             </div>
 
             <details class="history-entry-form" th:if="${entry.editable()}">

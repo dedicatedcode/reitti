@@ -745,7 +745,6 @@ public class PlacesSettingsController {
 
     private void populateHistoryModel(SignificantPlace place, ZoneId timezone, Model model) {
         List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
-        Instant now = Instant.now();
         DateTimeFormatter display = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(timezone);
 
         List<HistoryEntryView> views = entries.stream()
@@ -761,7 +760,6 @@ public class PlacesSettingsController {
                         entry.validFrom() != null ? DateTimeFormatter.ISO_INSTANT.format(entry.validFrom()) : "",
                         entry.validTo() != null ? DateTimeFormatter.ISO_INSTANT.format(entry.validTo()) : "",
                         periodLabel(entry, display),
-                        entry.covers(now),
                         entry.isUserEntry()))
                 .toList();
 
@@ -850,7 +848,7 @@ public class PlacesSettingsController {
 
     public record HistoryEntryView(Long id, String source, String name, String address, String city,
                                    String countryCode, String validFrom, String validTo, String periodLabel,
-                                   boolean current, boolean editable) {
+                                   boolean editable) {
     }
 
 }
