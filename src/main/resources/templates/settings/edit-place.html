@@ -1373,6 +1373,8 @@
         }
 
         function deselectPlace() {
+            closeHistoryPanel();
+            closeGeocodingDrawer();
             polygonEditor.reset();
             polygonEditor.loadNearbyPlaces([]);
             const template = document.getElementById('place-empty-template');
