@@ -13,7 +13,6 @@ import java.util.List;
 public class GeocodeJsonResultHandler implements ResultHandler {
     @Override
     public boolean canHandle(GeocoderType type) {
-        // NOMINATIM services request format=geocodejson, see GeocodeService#getUrlTemplate
         return type == GeocoderType.GEOCODE_JSON || type == GeocoderType.NOMINATIM;
     }
 
@@ -25,13 +24,23 @@ public class GeocodeJsonResultHandler implements ResultHandler {
         List<GeocodeResult> results = new ArrayList<>();
         for (JsonNode feature : features) {
             JsonNode geocoding = feature.path("properties").path("geocoding");
-            String label = geocoding.path("label").asText(geocoding.path("name").asText());
+            String name = geocoding.path("name").asText("");
             String street = geocoding.path("street").asText("");
+            String houseNumber = geocoding.path("housenumber").asText("");
+            String address = (street + " " + houseNumber).trim();
+            String label;
+            if (!name.isEmpty()) {
+                label = name;
+            } else if (!address.isEmpty()) {
+                label = address;
+            } else {
+                label = geocoding.path("label").asText();
+            }
 
             GeocodeResult geoCodeResult = createGeoCodeResult(
                     label,
                     street.trim(),
-                    geocoding.path("housenumber").asText("").trim(),
+                    houseNumber.trim(),
                     geocoding.path("postcode").asText(""),
                     geocoding.path("city").asText(),
                     geocoding.path("district").asText(),

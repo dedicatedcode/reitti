@@ -31,7 +31,7 @@ public class GeocodeService {
         this.lastUsed = lastUsed;
         this.lastError = lastError;
         this.type = type;
-        this.additionalParameters = additionalParameters;
+        this.additionalParameters = additionalParameters != null ? additionalParameters : Map.of();
         this.priority = priority;
         this.version = version;
     }
@@ -109,7 +109,13 @@ public class GeocodeService {
                 }
                 yield urlTemplate;
             }
-            case NOMINATIM -> this.url + "/reverse?format=geocodejson&lat={lat}&lon={lng}";
+            case NOMINATIM -> {
+                String urlTemplate = this.url + "/reverse?format=geocodejson&lat={lat}&lon={lng}";
+                if (this.additionalParameters.containsKey("language")) {
+                    urlTemplate += "&accept-language=" + this.additionalParameters.get("language");
+                }
+                yield urlTemplate;
+            }
             case GEOCODE_JSON -> url;
         };
     }

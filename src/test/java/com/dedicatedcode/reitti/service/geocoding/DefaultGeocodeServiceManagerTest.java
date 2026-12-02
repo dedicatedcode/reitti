@@ -183,7 +183,7 @@ class DefaultGeocodeServiceManagerTest {
 
         // Then
         assertThat(result).isPresent();
-        assertThat(result.get().label()).isEqualTo("Brandenburger Tor, 1, Pariser Platz, Mitte, Berlin, 10117, Deutschland");
+        assertThat(result.get().label()).isEqualTo("Brandenburger Tor");
         assertThat(result.get().city()).isEqualTo("Berlin");
     }
 }
