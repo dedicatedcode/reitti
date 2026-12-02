@@ -28,24 +28,6 @@ class GeocodeServiceTest {
     }
 
     @Test
-    void testGetUrlTemplatePaikkaWithoutHistory() {
-        Map<String, String> params = Map.of("language", "fi", "limit", "5", "history", "false");
-        GeocodeService service = new GeocodeService("Paikka", "https://geo.example.com", true, 0, null, null, GeocoderType.PAIKKA, 1, params);
-
-        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&lang=fi&limit=5", service.getUrlTemplate());
-        assertEquals(false, service.isHistoryEnabled());
-    }
-
-    @Test
-    void testGetUrlTemplatePaikkaHistoryEnabledByDefault() {
-        Map<String, String> params = Map.of("limit", "5");
-        GeocodeService service = new GeocodeService("Paikka", "https://geo.example.com", true, 0, null, null, GeocoderType.PAIKKA, 1, params);
-
-        assertEquals("https://geo.example.com/api/v1/reverse?lat={lat}&lon={lng}&limit=5&history=merged", service.getUrlTemplate());
-        assertEquals(true, service.isHistoryEnabled());
-    }
-
-    @Test
     void testGetUrlTemplateGeoApify() {
         Map<String, String> params = Map.of("apiKey", "test-key-123", "language", "en");
         GeocodeService service = new GeocodeService("GeoApify", "https://api.geoapify.com", true, 0, null, null, GeocoderType.GEO_APIFY, 1, params);

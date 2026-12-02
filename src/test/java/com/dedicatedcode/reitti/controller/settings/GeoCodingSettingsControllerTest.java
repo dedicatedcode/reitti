@@ -220,7 +220,6 @@ class GeoCodingSettingsControllerTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(created.getAdditionalParameters()).containsEntry("history", "true");
-        assertThat(created.isHistoryEnabled()).isTrue();
         assertThat(created.getUrlTemplate()).endsWith("&history=merged");
     }
 
@@ -242,7 +241,6 @@ class GeoCodingSettingsControllerTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(created.getAdditionalParameters()).containsEntry("history", "false");
-        assertThat(created.isHistoryEnabled()).isFalse();
         assertThat(created.getUrlTemplate()).doesNotContain("history");
     }
 

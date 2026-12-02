@@ -80,16 +80,6 @@ public class GeocodeService {
         return additionalParameters;
     }
 
-    public boolean isHistoryEnabled() {
-        if (type != GeocoderType.PAIKKA) {
-            return false;
-        }
-        if (additionalParameters == null) {
-            return true;
-        }
-        return !"false".equalsIgnoreCase(additionalParameters.getOrDefault("history", "true"));
-    }
-
     public String getUrlTemplate() {
         return switch (type) {
             case PHOTON -> {
@@ -110,7 +100,7 @@ public class GeocodeService {
                 if (this.additionalParameters.containsKey("limit")) {
                     urlTemplate += "&limit=" + this.additionalParameters.get("limit");
                 }
-                if (isHistoryEnabled()) {
+                if (!"false".equalsIgnoreCase(additionalParameters.getOrDefault("history", "true"))) {
                     urlTemplate += "&history=merged";
                 }
                 yield urlTemplate;
