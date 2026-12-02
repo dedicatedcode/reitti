@@ -29,9 +29,6 @@ public class PlaceNameResolver {
         if (place == null) {
             return "";
         }
-        if (place.isNameOverridden()) {
-            return fallbackName(place);
-        }
         return effectiveEntry(place, at)
                 .map(PlaceHistoryEntry::name)
                 .filter(StringUtils::hasText)
@@ -41,9 +38,6 @@ public class PlaceNameResolver {
     public SignificantPlace.PlaceType displayType(SignificantPlace place, Instant at) {
         if (place == null) {
             return SignificantPlace.PlaceType.OTHER;
-        }
-        if (place.isCategoryOverridden()) {
-            return place.getType();
         }
         return effectiveEntry(place, at)
                 .map(PlaceHistoryEntry::type)

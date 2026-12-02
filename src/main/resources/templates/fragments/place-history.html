@@ -11,16 +11,18 @@
         <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}">Saved</div>
         <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}">Error</div>
 
-        <p class="zone-draw-hint" th:if="${nameOverridden}" th:text="#{places.history.override.hint}">A custom name is set for every date.</p>
         <p class="zone-draw-hint" th:if="${historyTruncated}" th:text="#{places.history.truncated}">Older entries are not available.</p>
         <p class="zones-empty" th:if="${historyEntries.isEmpty()}" th:text="#{places.history.none}">No name history is known for this place.</p>
 
-        <div class="history-row" th:each="entry : ${historyEntries}" th:attr="data-history-id=${entry.id()}">
+        <div class="history-row" th:each="entry : ${historyEntries}" th:attr="data-history-id=${entry.id()}"
+             th:classappend="${entry.overridden()} ? 'history-row-overridden'">
             <div class="history-period" th:text="${entry.periodLabel()}">since 2010</div>
             <div class="history-row-head">
                 <span class="zone-name" th:text="${entry.name() ?: '—'}">Name</span>
                 <span class="history-source" th:if="${entry.type() != null}" th:text="#{${entry.type().messageKey}}">Type</span>
                 <span class="history-source" th:if="${entry.editable()}" th:text="#{places.history.source.user}">custom</span>
+                <span class="history-source history-source-muted" th:if="${entry.overridden()}"
+                      th:text="#{places.history.source.overridden}">overridden</span>
             </div>
             <div class="history-address" th:if="${entry.address() != null and !entry.address().isBlank()}"
                  th:text="${entry.address()}">Address</div>
@@ -28,7 +30,7 @@
             <details class="history-entry-form" th:if="${entry.editable()}">
                 <summary th:text="#{places.history.action.customize}">Customise</summary>
                 <form th:attr="hx-post=@{/settings/places/{placeId}/history/{id}/update(placeId=${place.id()},id=${entry.id()})}"
-                      hx-target="#history-panel" hx-swap="innerHTML">
+                      hx-target="#place-edit-root" hx-swap="outerHTML">
                     <input type="hidden" name="timezone" th:value="${timezone}">
                     <div class="form-group">
                         <label th:text="#{places.history.dialog.name}">Name</label>
@@ -62,7 +64,7 @@
                     </button>
                 </form>
                 <form th:attr="hx-post=@{/settings/places/{placeId}/history/{id}/reset(placeId=${place.id()},id=${entry.id()})}"
-                      hx-target="#history-panel" hx-swap="innerHTML">
+                      hx-target="#place-edit-root" hx-swap="outerHTML">
                     <input type="hidden" name="timezone" th:value="${timezone}">
                     <button type="submit" class="btn btn-small btn-danger">
                         <span class="btn-text" th:text="#{places.history.action.reset}">Reset</span>
@@ -70,10 +72,10 @@
                 </form>
             </details>
 
-            <details class="history-entry-form" th:unless="${entry.editable()}">
+            <details class="history-entry-form" th:unless="${entry.editable() or entry.overridden()}">
                 <summary th:text="#{places.history.action.customize}">Customise</summary>
                 <form th:attr="hx-post=@{/settings/places/{placeId}/history/customize(placeId=${place.id()})}"
-                      hx-target="#history-panel" hx-swap="innerHTML">
+                      hx-target="#place-edit-root" hx-swap="outerHTML">
                     <input type="hidden" name="timezone" th:value="${timezone}">
                     <input type="hidden" name="validFrom" th:value="${entry.validFrom()}">
                     <input type="hidden" name="validTo" th:value="${entry.validTo()}">

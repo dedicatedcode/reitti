@@ -361,6 +361,14 @@
             text-transform: uppercase;
         }
 
+        .history-source-muted {
+            opacity: 0.45;
+        }
+
+        .history-row-overridden {
+            opacity: 0.55;
+        }
+
         .history-entry-form summary {
             list-style: none;
             width: fit-content;
@@ -1463,6 +1471,25 @@
             window.history.replaceState({}, '', newUrl);
 
             closeHistoryPanel();
+            if (historyPanelNeedsRefresh) {
+                historyPanelNeedsRefresh = false;
+                openHistoryPanel();
+            }
+        });
+
+        let historyPanelNeedsRefresh = false;
+
+        document.body.addEventListener('htmx:beforeRequest', function(event) {
+            const source = event.detail.elt;
+            if (source && source.closest && source.closest('#history-panel')) {
+                historyPanelNeedsRefresh = true;
+            }
+        });
+
+        document.body.addEventListener('htmx:afterSettle', function(event) {
+            if (event.detail.target.id === 'history-panel') {
+                historyPanelNeedsRefresh = false;
+            }
         });
 
         function openHistoryPanel() {

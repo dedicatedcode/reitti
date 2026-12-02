@@ -85,6 +85,7 @@ public class PlaceHistoryJdbcService {
         return results.stream().findFirst();
     }
 
+    @CacheEvict(cacheNames = "significant-places", key = "#entry.placeId()", condition = "#entry.placeId() != null")
     public PlaceHistoryEntry insert(PlaceHistoryEntry entry) {
         Long id = jdbcTemplate.queryForObject("""
                         INSERT INTO significant_place_history

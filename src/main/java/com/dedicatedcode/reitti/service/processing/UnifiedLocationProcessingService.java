@@ -7,6 +7,7 @@ import com.dedicatedcode.reitti.model.metadata.MemoryMetadata;
 import com.dedicatedcode.reitti.model.processing.DetectionParameter;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.*;
+import com.dedicatedcode.reitti.service.PlaceHistoryService;
 import com.dedicatedcode.reitti.service.GeoLocationTimezoneService;
 import com.dedicatedcode.reitti.service.MetadataOverrideService;
 import com.dedicatedcode.reitti.service.TimelinePointService;
@@ -56,6 +57,7 @@ public class UnifiedLocationProcessingService {
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
     private final PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService;
     private final SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
+    private final PlaceHistoryService placeHistoryService;
     private final VisitDetectionParametersService visitDetectionParametersService;
     private final PreviewVisitDetectionParametersJdbcService previewVisitDetectionParametersJdbcService;
     private final TransportModeService transportModeService;
@@ -80,6 +82,7 @@ public class UnifiedLocationProcessingService {
             SignificantPlaceJdbcService significantPlaceJdbcService,
             PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService,
             SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
+            PlaceHistoryService placeHistoryService,
             VisitDetectionParametersService visitDetectionParametersService,
             PreviewVisitDetectionParametersJdbcService previewVisitDetectionParametersJdbcService,
             TransportModeService transportModeService,
@@ -101,6 +104,7 @@ public class UnifiedLocationProcessingService {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
         this.previewSignificantPlaceJdbcService = previewSignificantPlaceJdbcService;
         this.significantPlaceOverrideJdbcService = significantPlaceOverrideJdbcService;
+        this.placeHistoryService = placeHistoryService;
         this.visitDetectionParametersService = visitDetectionParametersService;
         this.previewVisitDetectionParametersJdbcService = previewVisitDetectionParametersJdbcService;
         this.transportModeService = transportModeService;
@@ -880,6 +884,10 @@ public class UnifiedLocationProcessingService {
         significantPlace = previewId == null ? this.significantPlaceJdbcService.create(user, significantPlace) : this.previewSignificantPlaceJdbcService.create(user, previewId, significantPlace);
         if (previewId == null && override.isPresent()) {
             this.significantPlaceOverrideJdbcService.attachToPlace(user, significantPlace);
+            PlaceInformationOverride overrideInformation = override.get();
+            this.placeHistoryService.materializeCurrent(user, significantPlace, overrideInformation.name(),
+                    overrideInformation.category(), overrideInformation.address(), overrideInformation.city(),
+                    overrideInformation.countryCode());
             significantPlace = this.significantPlaceJdbcService.findById(significantPlace.getId()).orElse(significantPlace);
         }
         publishSignificantPlaceCreatedEvent(user, significantPlace, previewId, traceId, parentJobId);

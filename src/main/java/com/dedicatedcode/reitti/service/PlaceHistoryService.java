@@ -127,6 +127,50 @@ public class PlaceHistoryService {
         return normalized.isEmpty() ? null : normalized;
     }
 
+    @Transactional
+    public void materializeCurrent(User user, SignificantPlace place, String name,
+                                   SignificantPlace.PlaceType type, String address, String city, String countryCode) {
+        if (place == null || place.getId() == null) {
+            return;
+        }
+        Instant now = Instant.now();
+        List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
+
+        Optional<PlaceHistoryEntry> currentUserEntry = entries.stream()
+                .filter(PlaceHistoryEntry::isUserEntry)
+                .filter(entry -> entry.covers(now))
+                .findFirst();
+        if (currentUserEntry.isPresent()) {
+            PlaceHistoryEntry entry = currentUserEntry.get();
+            placeHistoryJdbcService.updateUserEntry(entry.withValues(
+                    valueOr(name, entry.name()),
+                    type != null ? type : entry.type(),
+                    valueOr(address, entry.address()),
+                    valueOr(city, entry.city()),
+                    valueOr(countryCode, entry.countryCode()),
+                    entry.osmSubtype()));
+            return;
+        }
+
+        PlaceHistoryEntry current = entries.stream()
+                .filter(entry -> entry.covers(now))
+                .findFirst()
+                .orElse(null);
+        placeHistoryJdbcService.insert(new PlaceHistoryEntry(null, place.getId(),
+                current != null ? current.validFrom() : null,
+                current != null ? current.validTo() : null,
+                valueOr(name, current != null ? current.name() : place.getName()),
+                type != null ? type : (current != null ? current.type() : place.getType()),
+                valueOr(address, current != null ? current.address() : place.getAddress()),
+                valueOr(city, current != null ? current.city() : place.getCity()),
+                valueOr(countryCode, current != null ? current.countryCode() : place.getCountryCode()),
+                null, PlaceHistoryEntry.Source.USER, null, 1L));
+    }
+
+    private static String valueOr(String value, String fallback) {
+        return value != null && !value.isBlank() ? value.trim() : fallback;
+    }
+
     public SignificantPlace.HistoryStatus historyStatus(GeocodeResult result) {
         return result.historySupported()
                 ? SignificantPlace.HistoryStatus.OK

@@ -29,6 +29,8 @@ class PlaceNameResolverTest {
     @Autowired
     private SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
     @Autowired
+    private PlaceHistoryService placeHistoryService;
+    @Autowired
     private TestingService testingService;
 
     private User user;
@@ -71,15 +73,15 @@ class PlaceNameResolverTest {
     }
 
     @Test
-    void placeOverrideWinsForEveryInstant() {
+    void materializedCurrentValuesWinForTheCurrentPeriodOnly() {
         significantPlaceOverrideJdbcService.insertOverride(user, place.withName("Always This Name"));
+        placeHistoryService.materializeCurrent(user, place, "Always This Name", place.getType(), null, null, null);
 
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
 
-        assertThat(reloaded.isNameOverridden()).isTrue();
         assertThat(reloaded.getName()).isEqualTo("Always This Name");
-        assertThat(placeNameResolver.displayName(reloaded, at("2013-06-01T00:00:00Z"))).isEqualTo("Always This Name");
-        assertThat(placeNameResolver.displayName(reloaded, at("2030-06-01T00:00:00Z"))).isEqualTo("Always This Name");
+        assertThat(placeNameResolver.displayName(reloaded, java.time.Instant.now())).isEqualTo("Always This Name");
+        assertThat(placeNameResolver.displayName(reloaded, at("2013-06-01T00:00:00Z"))).isEqualTo("Old Name");
     }
 
     @Test
@@ -87,7 +89,6 @@ class PlaceNameResolverTest {
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
 
         assertThat(reloaded.getName()).isEqualTo("Current Name");
-        assertThat(reloaded.isNameOverridden()).isFalse();
     }
 
     @Test
@@ -108,20 +109,24 @@ class PlaceNameResolverTest {
     }
 
     @Test
-    void userCategoryWinsForEveryInstant() {
+    void materializedCategoryWinsForTheCurrentPeriodOnly() {
         placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
-                new PlaceHistoryEntry(null, place.getId(), at("2012-01-01T00:00:00Z"), null,
+                new PlaceHistoryEntry(null, place.getId(), at("2012-01-01T00:00:00Z"), at("2020-01-01T00:00:00Z"),
+                        "Cem's Diner", SignificantPlace.PlaceType.RESTAURANT, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L),
+                new PlaceHistoryEntry(null, place.getId(), at("2020-01-01T00:00:00Z"), null,
                         "Cem's Diner", SignificantPlace.PlaceType.RESTAURANT, null, null, null, null,
                         PlaceHistoryEntry.Source.OSM, null, 1L)));
         SignificantPlace hotel = significantPlaceJdbcService.updatePlaceSettings(user,
                 significantPlaceJdbcService.findById(place.getId()).orElseThrow()
                         .withType(SignificantPlace.PlaceType.HOTEL));
-        significantPlaceOverrideJdbcService.insertTypeOverride(user, hotel);
+        placeHistoryService.materializeCurrent(user, hotel, hotel.getName(), SignificantPlace.PlaceType.HOTEL, null, null, null);
 
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
 
-        assertThat(reloaded.isCategoryOverridden()).isTrue();
-        assertThat(placeNameResolver.displayType(reloaded, at("2014-01-01T00:00:00Z")))
+        assertThat(placeNameResolver.displayType(reloaded, java.time.Instant.now()))
                 .isEqualTo(SignificantPlace.PlaceType.HOTEL);
+        assertThat(placeNameResolver.displayType(reloaded, at("2013-06-01T00:00:00Z")))
+                .isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
     }
 }

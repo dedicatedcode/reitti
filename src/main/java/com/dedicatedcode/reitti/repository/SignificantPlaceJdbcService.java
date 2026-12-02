@@ -32,8 +32,6 @@ public class SignificantPlaceJdbcService {
             SELECT sp.id,
                    sp.address,
                    sp.country_code,
-                   sp.name_overridden,
-                   sp.category_overridden,
                    sp.city,
                    sp.type,
                    sp.latitude_centroid,
@@ -76,9 +74,7 @@ public class SignificantPlaceJdbcService {
                 readIdentity(rs.getString("osm_type"), rs.getObject("osm_id", Long.class), rs.getObject("osm_version", Long.class)),
                 SignificantPlace.HistoryStatus.valueOf(rs.getString("history_status")),
                 rs.getBoolean("history_truncated"),
-                toInstant(rs.getTimestamp("history_synced_at")),
-                rs.getBoolean("name_overridden"),
-                rs.getBoolean("category_overridden"));
+                toInstant(rs.getTimestamp("history_synced_at")));
     }
 
     private static SignificantPlace.PlaceIdentity readIdentity(String osmType, Long osmId, Long osmVersion) {

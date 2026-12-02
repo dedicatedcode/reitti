@@ -106,7 +106,6 @@ class PlaceHistoryApplyIntegrationTest {
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
         assertThat(reloaded.getIdentity()).isEqualTo(DINER);
         assertThat(reloaded.getHistoryStatus()).isEqualTo(SignificantPlace.HistoryStatus.OK);
-        assertThat(reloaded.isNameOverridden()).isFalse();
         assertThat(reloaded.getType()).isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
     }
 

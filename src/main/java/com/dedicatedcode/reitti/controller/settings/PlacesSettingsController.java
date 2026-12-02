@@ -384,6 +384,8 @@ public class PlacesSettingsController {
                         .withAddress(blankToNull(address))
                         .withCity(blankToNull(city))
                         .withCountryCode(blankToNull(countryCode)));
+                placeHistoryService.materializeCurrent(user, updatedPlace, blankToNull(name), updatedPlace.getType(),
+                        blankToNull(address), blankToNull(city), blankToNull(countryCode));
                 statisticsDataVersionService.bump(user.getId());
 
                 if (returnUrl != null && !returnUrl.isBlank()) {
@@ -677,12 +679,12 @@ public class PlacesSettingsController {
                                         @RequestParam(required = false) String type,
                                         @RequestParam(defaultValue = "UTC") String timezone,
                                         @AuthenticationPrincipal User user,
-                                        Model model) {
+                                        Model model,
+                                        jakarta.servlet.http.HttpServletResponse response) {
         SignificantPlace place = requirePlace(user, placeId);
         storeUserEntry(place, null, validFrom, validTo, name, address, city, countryCode, type, model);
         statisticsDataVersionService.bump(user.getId());
-        populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
-        return "fragments/place-history :: history-list";
+        return historyResponse(response, model, user, placeId, timezone);
     }
 
     @PostMapping("/{placeId}/history/{entryId}/update")
@@ -695,7 +697,8 @@ public class PlacesSettingsController {
                                      @RequestParam(required = false) String type,
                                      @RequestParam(defaultValue = "UTC") String timezone,
                                      @AuthenticationPrincipal User user,
-                                     Model model) {
+                                     Model model,
+                                     jakarta.servlet.http.HttpServletResponse response) {
         SignificantPlace place = requirePlace(user, placeId);
         PlaceHistoryEntry entry = placeHistoryJdbcService.findByPlace(placeId).stream()
                 .filter(e -> e.id().equals(entryId))
@@ -707,8 +710,7 @@ public class PlacesSettingsController {
         placeHistoryJdbcService.updateUserEntry(entry.withValues(blankToNull(name), parsePlaceType(type),
                 blankToNull(address), blankToNull(city), blankToNull(countryCode), entry.osmSubtype()));
         statisticsDataVersionService.bump(user.getId());
-        populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
-        return "fragments/place-history :: history-list";
+        return historyResponse(response, model, user, placeId, timezone);
     }
 
     @PostMapping("/{placeId}/history/{entryId}/reset")
@@ -716,12 +718,23 @@ public class PlacesSettingsController {
                                     @PathVariable Long entryId,
                                     @RequestParam(defaultValue = "UTC") String timezone,
                                     @AuthenticationPrincipal User user,
-                                    Model model) {
+                                    Model model,
+                                    jakarta.servlet.http.HttpServletResponse response) {
         SignificantPlace place = requirePlace(user, placeId);
         placeHistoryJdbcService.deleteUserEntry(entryId, place.getId());
         statisticsDataVersionService.bump(user.getId());
+        return historyResponse(response, model, user, placeId, timezone);
+    }
+
+    private String historyResponse(jakarta.servlet.http.HttpServletResponse response, Model model,
+                                   User user, Long placeId, String timezone) {
         populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
-        return "fragments/place-history :: history-list";
+        if (model.containsAttribute("errorMessage")) {
+            response.setHeader("HX-Retarget", "#history-panel");
+            response.setHeader("HX-Reswap", "innerHTML");
+            return "fragments/place-history :: history-list";
+        }
+        return getEditForm(placeId, null, user, model);
     }
 
     private SignificantPlace requirePlace(User user, Long placeId) {
@@ -752,9 +765,12 @@ public class PlacesSettingsController {
 
         model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
 
+        List<PlaceHistoryEntry> userEntries = entries.stream().filter(PlaceHistoryEntry::isUserEntry).toList();
         List<HistoryEntryView> views = entries.stream()
-                .sorted(Comparator.comparing((PlaceHistoryEntry entry) -> !entry.isUserEntry())
-                        .thenComparing(PlaceHistoryEntry::validFrom, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .sorted(Comparator
+                        .comparing(PlaceHistoryEntry::validFrom, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(entry -> !entry.isUserEntry())
+                        .thenComparing(PlaceHistoryEntry::id, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(entry -> new HistoryEntryView(
                         entry.id(),
                         entry.source().name(),
@@ -766,15 +782,32 @@ public class PlacesSettingsController {
                         entry.validFrom() != null ? DateTimeFormatter.ISO_INSTANT.format(entry.validFrom()) : "",
                         entry.validTo() != null ? DateTimeFormatter.ISO_INSTANT.format(entry.validTo()) : "",
                         periodLabel(entry, display),
-                        entry.isUserEntry()))
+                        entry.isUserEntry(),
+                        !entry.isUserEntry() && overlapsAny(entry, userEntries)))
                 .toList();
 
         model.addAttribute("historyEntries", views);
         model.addAttribute("place", convertToPlaceInfo(place));
         model.addAttribute("historyStatus", place.getHistoryStatus());
         model.addAttribute("historyTruncated", place.isHistoryTruncated());
-        model.addAttribute("nameOverridden", place.isNameOverridden());
         model.addAttribute("timezone", timezone.getId());
+    }
+
+    private static boolean overlapsAny(PlaceHistoryEntry entry, List<PlaceHistoryEntry> others) {
+        for (PlaceHistoryEntry other : others) {
+            if (overlaps(entry.validFrom(), entry.validTo(), other.validFrom(), other.validTo())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean overlaps(Instant leftFrom, Instant leftTo, Instant rightFrom, Instant rightTo) {
+        Instant leftStart = leftFrom != null ? leftFrom : Instant.MIN;
+        Instant leftEnd = leftTo != null ? leftTo : Instant.MAX;
+        Instant rightStart = rightFrom != null ? rightFrom : Instant.MIN;
+        Instant rightEnd = rightTo != null ? rightTo : Instant.MAX;
+        return leftStart.isBefore(rightEnd) && rightStart.isBefore(leftEnd);
     }
 
     private String periodLabel(PlaceHistoryEntry entry, DateTimeFormatter display) {
@@ -865,7 +898,7 @@ public class PlacesSettingsController {
 
     public record HistoryEntryView(Long id, String source, String name, SignificantPlace.PlaceType type,
                                    String address, String city, String countryCode, String validFrom,
-                                   String validTo, String periodLabel, boolean editable) {
+                                   String validTo, String periodLabel, boolean editable, boolean overridden) {
     }
 
 }

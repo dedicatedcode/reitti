@@ -32,6 +32,8 @@ class PlacesHistoryIntegrationTest {
     private TestingService testingService;
     @Autowired
     private PlaceHistoryJdbcService placeHistoryJdbcService;
+    @Autowired
+    private com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService significantPlaceJdbcService;
 
     private User user;
     private SignificantPlace place;
@@ -88,7 +90,7 @@ class PlacesHistoryIntegrationTest {
                         .param("name", "Jazzkeller")
                         .param("timezone", "Europe/Berlin"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Jazzkeller")));
+                .andExpect(content().string(containsString("place-edit-root")));
 
         List<PlaceHistoryEntry> userEntries = placeHistoryJdbcService.findByPlace(place.getId()).stream()
                 .filter(PlaceHistoryEntry::isUserEntry)
@@ -128,7 +130,7 @@ class PlacesHistoryIntegrationTest {
                         .param("name", "Schlot Jazzclub")
                         .param("timezone", "Europe/Berlin"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Schlot Jazzclub")));
+                .andExpect(content().string(containsString("place-edit-root")));
 
         mockMvc.perform(post("/settings/places/{id}/history/{entryId}/reset", place.getId(), created.id())
                         .with(csrf()).with(user(user))
@@ -161,5 +163,37 @@ class PlacesHistoryIntegrationTest {
         testingService.awaitExpected(db -> db.queryForObject(
                 "SELECT COUNT(*) FROM job_meta_data WHERE user_id = ? AND friendly_name = ? AND status = ?",
                 Integer.class, user.getId(), "Load place history", "COMPLETED") == 1, 30);
+    }
+
+    @Test
+    void savingThePlaceFormUpdatesTheCurrentEntry() throws Exception {
+        mockMvc.perform(post("/settings/places/{id}/update", place.getId()).with(csrf()).with(user(user))
+                        .param("name", "Renamed Diner")
+                        .param("polygonData", ""))
+                .andExpect(status().isOk());
+
+        PlaceHistoryEntry current = placeHistoryJdbcService.findByPlace(place.getId()).stream()
+                .filter(PlaceHistoryEntry::isUserEntry)
+                .filter(entry -> entry.covers(Instant.now()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(current.name()).isEqualTo("Renamed Diner");
+        assertThat(significantPlaceJdbcService.findById(place.getId()).orElseThrow().getName())
+                .isEqualTo("Renamed Diner");
+    }
+
+    @Test
+    void overriddenPeriodsAreReadOnly() throws Exception {
+        placeHistoryJdbcService.insert(PlaceHistoryEntry.of(place.getId(),
+                Instant.parse("2014-01-01T00:00:00Z"), null, "Custom Diner", null, null, null, null,
+                PlaceHistoryEntry.Source.USER, null));
+
+        String body = mockMvc.perform(get("/settings/places/{id}/history-fragment", place.getId()).with(user(user)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("overridden")))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body.split("history-entry-form", -1)).hasSize(3);
     }
 }
