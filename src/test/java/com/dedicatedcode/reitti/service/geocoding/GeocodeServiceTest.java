@@ -44,6 +44,21 @@ class GeocodeServiceTest {
     }
 
     @Test
+    void testGetUrlTemplateNominatimWithLanguage() {
+        Map<String, String> params = Map.of("language", "de,en");
+        GeocodeService service = new GeocodeService("Nominatim", "https://nominatim.openstreetmap.org", true, 0, null, null, GeocoderType.NOMINATIM, 1, params);
+        String template = service.getUrlTemplate();
+        assertEquals("https://nominatim.openstreetmap.org/reverse?format=geocodejson&lat={lat}&lon={lng}&accept-language=de,en", template);
+    }
+
+    @Test
+    void testGetUrlTemplateNominatimWithNullParameters() {
+        GeocodeService service = new GeocodeService("Nominatim", "https://nominatim.openstreetmap.org", true, 0, null, null, GeocoderType.NOMINATIM, 1, null);
+        String template = service.getUrlTemplate();
+        assertEquals("https://nominatim.openstreetmap.org/reverse?format=geocodejson&lat={lat}&lon={lng}", template);
+    }
+
+    @Test
     void testGetUrlTemplateGeocodeJson() {
         String customUrl = "https://my-custom-service.com/api?x={lat}&y={lng}";
         GeocodeService service = new GeocodeService("Generic", customUrl, true, 0, null, null, GeocoderType.GEOCODE_JSON, 1, Map.of());
