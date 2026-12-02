@@ -21,7 +21,7 @@ class GeocodeJsonResultHandlerTest {
     }
 
     @Test
-    void testHandleNominatimReverseResponse() throws Exception {
+    void testHandleNominatimReverseResponse() {
         // trimmed response of https://nominatim.openstreetmap.org/reverse?format=geocodejson&lat=52.5163&lon=13.3777
         String json = """
                 {
@@ -59,7 +59,7 @@ class GeocodeJsonResultHandlerTest {
 
         assertEquals(1, result.size());
         GeocodeResult first = result.getFirst();
-        assertEquals("Brandenburger Tor, 1, Pariser Platz, Friedrich-Wilhelm-Stadt, Mitte, Berlin, 10117, Deutschland", first.label());
+        assertEquals("Brandenburger Tor", first.label());
         assertEquals("Pariser Platz", first.street());
         assertEquals("1", first.houseNumber());
         assertEquals("10117", first.postcode());
@@ -69,7 +69,7 @@ class GeocodeJsonResultHandlerTest {
     }
 
     @Test
-    void testHandleSuccess() throws Exception {
+    void testHandleSuccess() {
         String json = """
                 {
                   "features": [
@@ -91,8 +91,80 @@ class GeocodeJsonResultHandlerTest {
         List<GeocodeResult> result = handler.handle(mapper.readTree(json));
 
         assertFalse(result.isEmpty());
-        assertEquals("Statue of Liberty", result.getFirst().label());
+        assertEquals("Liberty Island", result.getFirst().label());
         assertEquals("Liberty Island Road", result.getFirst().street());
         assertEquals("New York", result.getFirst().city());
+    }
+
+    @Test
+    void testHandleFallsBackToHouseNumberAndStreet() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "1, Pariser Platz, Friedrich-Wilhelm-Stadt, Mitte, Berlin, 10117, Deutschland",
+                          "housenumber": "1",
+                          "street": "Pariser Platz",
+                          "city": "Berlin"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("1 Pariser Platz", result.getFirst().label());
+    }
+
+    @Test
+    void testHandleFallsBackToStreet() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "Pariser Platz, Friedrich-Wilhelm-Stadt, Mitte, Berlin, 10117, Deutschland",
+                          "street": "Pariser Platz",
+                          "city": "Berlin"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("Pariser Platz", result.getFirst().label());
+    }
+
+    @Test
+    void testHandleFallsBackToLabel() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "Somewhere in Berlin",
+                          "city": "Berlin"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("Somewhere in Berlin", result.getFirst().label());
     }
 }
