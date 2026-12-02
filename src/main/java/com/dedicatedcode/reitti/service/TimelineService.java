@@ -91,6 +91,7 @@ public class TimelineService {
                 entry.setPlace(place);
                 entry.setDisplayName(placeNameResolver.displayName(place, visit.getStartTime()));
                 entry.setCurrentName(placeNameResolver.fallbackName(place));
+                entry.setDisplayType(placeNameResolver.displayType(place, visit.getStartTime()));
                 entry.setStartTime(visit.getStartTime());
                 entry.setStartTimezone(visit.getPlace().getTimezone());
                 entry.setEndTime(visit.getEndTime());

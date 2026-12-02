@@ -126,7 +126,7 @@ class PlaceHistoryJdbcServiceTest {
                 at("2013-01-01T00:00:00Z"), at("2013-06-01T00:00:00Z"), "Custom", null, null, null, null,
                 PlaceHistoryEntry.Source.USER, null));
 
-        placeHistoryJdbcService.updateUserEntry(created.withValues("Renamed", null, null, null, null));
+        placeHistoryJdbcService.updateUserEntry(created.withValues("Renamed", null, null, null, null, null));
 
         Optional<PlaceHistoryEntry> updated = placeHistoryJdbcService.findByPlace(place.getId()).stream()
                 .filter(PlaceHistoryEntry::isUserEntry)

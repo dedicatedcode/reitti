@@ -44,7 +44,7 @@ public class PlaceHistoryService {
         List<PlaceHistoryEntry> entries = result.history();
         if (entries.isEmpty()) {
             entries = List.of(new PlaceHistoryEntry(null, placeId, null, null,
-                    result.label(), formattedAddress(result), result.city(), result.countryCode(),
+                    result.label(), result.placeType(), formattedAddress(result), result.city(), result.countryCode(),
                     null, PlaceHistoryEntry.Source.OSM, null, 1L));
         }
         placeHistoryJdbcService.replaceOsmEntries(placeId, PlaceHistoryConsolidator.consolidate(entries));

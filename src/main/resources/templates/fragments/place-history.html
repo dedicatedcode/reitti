@@ -19,8 +19,11 @@
             <div class="history-period" th:text="${entry.periodLabel()}">since 2010</div>
             <div class="history-row-head">
                 <span class="zone-name" th:text="${entry.name() ?: '—'}">Name</span>
+                <span class="history-source" th:if="${entry.type() != null}" th:text="#{${entry.type().messageKey}}">Type</span>
                 <span class="history-source" th:if="${entry.editable()}" th:text="#{places.history.source.user}">custom</span>
             </div>
+            <div class="history-address" th:if="${entry.address() != null and !entry.address().isBlank()}"
+                 th:text="${entry.address()}">Address</div>
 
             <details class="history-entry-form" th:if="${entry.editable()}">
                 <summary th:text="#{places.history.action.customize}">Customise</summary>
@@ -42,6 +45,17 @@
                     <div class="form-group">
                         <label th:text="#{places.history.dialog.country}">Country</label>
                         <input type="text" name="countryCode" th:value="${entry.countryCode()}">
+                    </div>
+                    <div class="form-group">
+                        <label th:text="#{places.category.label}">Type</label>
+                        <select name="type">
+                            <option value="" th:text="#{form.select.placeholder}"
+                                    th:selected="${entry.type() == null}">Select...</option>
+                            <option th:each="placeType : ${placeTypes}"
+                                    th:value="${placeType}"
+                                    th:text="#{${placeType.messageKey}}"
+                                    th:selected="${placeType == entry.type()}">Type</option>
+                        </select>
                     </div>
                     <button type="submit" class="btn btn-small">
                         <span class="btn-text" th:text="#{form.save}">Save</span>
@@ -78,6 +92,17 @@
                     <div class="form-group">
                         <label th:text="#{places.history.dialog.country}">Country</label>
                         <input type="text" name="countryCode" th:value="${entry.countryCode()}">
+                    </div>
+                    <div class="form-group">
+                        <label th:text="#{places.category.label}">Type</label>
+                        <select name="type">
+                            <option value="" th:text="#{form.select.placeholder}"
+                                    th:selected="${entry.type() == null}">Select...</option>
+                            <option th:each="placeType : ${placeTypes}"
+                                    th:value="${placeType}"
+                                    th:text="#{${placeType.messageKey}}"
+                                    th:selected="${placeType == entry.type()}">Type</option>
+                        </select>
                     </div>
                     <button type="submit" class="btn btn-small">
                         <span class="btn-text" th:text="#{form.save}">Save</span>

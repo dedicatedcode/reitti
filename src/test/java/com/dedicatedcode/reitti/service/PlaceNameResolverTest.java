@@ -89,4 +89,39 @@ class PlaceNameResolverTest {
         assertThat(reloaded.getName()).isEqualTo("Current Name");
         assertThat(reloaded.isNameOverridden()).isFalse();
     }
+
+    @Test
+    void resolvesTheCategoryValidAtTheGivenInstant() {
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
+                new PlaceHistoryEntry(null, place.getId(), at("2012-01-01T00:00:00Z"), at("2016-01-01T00:00:00Z"),
+                        "Cem's Diner", SignificantPlace.PlaceType.RESTAURANT, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L),
+                new PlaceHistoryEntry(null, place.getId(), at("2016-01-01T00:00:00Z"), null,
+                        "Cem's Diner", SignificantPlace.PlaceType.HOTEL, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L)));
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+
+        assertThat(placeNameResolver.displayType(reloaded, at("2014-01-01T00:00:00Z")))
+                .isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
+        assertThat(placeNameResolver.displayType(reloaded, at("2020-01-01T00:00:00Z")))
+                .isEqualTo(SignificantPlace.PlaceType.HOTEL);
+    }
+
+    @Test
+    void userCategoryWinsForEveryInstant() {
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
+                new PlaceHistoryEntry(null, place.getId(), at("2012-01-01T00:00:00Z"), null,
+                        "Cem's Diner", SignificantPlace.PlaceType.RESTAURANT, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L)));
+        SignificantPlace hotel = significantPlaceJdbcService.updatePlaceSettings(user,
+                significantPlaceJdbcService.findById(place.getId()).orElseThrow()
+                        .withType(SignificantPlace.PlaceType.HOTEL));
+        significantPlaceOverrideJdbcService.insertTypeOverride(user, hotel);
+
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+
+        assertThat(reloaded.isCategoryOverridden()).isTrue();
+        assertThat(placeNameResolver.displayType(reloaded, at("2014-01-01T00:00:00Z")))
+                .isEqualTo(SignificantPlace.PlaceType.HOTEL);
+    }
 }

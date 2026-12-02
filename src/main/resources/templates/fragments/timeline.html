@@ -204,7 +204,7 @@
                     </div>
                     <!-- Type -->
                     <div class="entry-time" th:if="${entry.type.name() == 'VISIT'}">
-                        <span th:text="#{${entry.place.type.messageKey}}">Home</span>
+                        <span th:text="#{${(entry.displayType ?: entry.place.type).messageKey}}">Home</span>
                     </div>
                     <!-- Duration and Distance -->
                     <span class="entry-duration">

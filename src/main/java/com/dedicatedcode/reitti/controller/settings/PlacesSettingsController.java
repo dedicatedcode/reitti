@@ -674,11 +674,12 @@ public class PlacesSettingsController {
                                         @RequestParam(required = false) String address,
                                         @RequestParam(required = false) String city,
                                         @RequestParam(required = false) String countryCode,
+                                        @RequestParam(required = false) String type,
                                         @RequestParam(defaultValue = "UTC") String timezone,
                                         @AuthenticationPrincipal User user,
                                         Model model) {
         SignificantPlace place = requirePlace(user, placeId);
-        storeUserEntry(place, null, validFrom, validTo, name, address, city, countryCode, model);
+        storeUserEntry(place, null, validFrom, validTo, name, address, city, countryCode, type, model);
         statisticsDataVersionService.bump(user.getId());
         populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
         return "fragments/place-history :: history-list";
@@ -691,6 +692,7 @@ public class PlacesSettingsController {
                                      @RequestParam(required = false) String address,
                                      @RequestParam(required = false) String city,
                                      @RequestParam(required = false) String countryCode,
+                                     @RequestParam(required = false) String type,
                                      @RequestParam(defaultValue = "UTC") String timezone,
                                      @AuthenticationPrincipal User user,
                                      Model model) {
@@ -702,8 +704,8 @@ public class PlacesSettingsController {
         if (!entry.isUserEntry()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        placeHistoryJdbcService.updateUserEntry(entry.withValues(blankToNull(name), blankToNull(address),
-                blankToNull(city), blankToNull(countryCode), entry.osmSubtype()));
+        placeHistoryJdbcService.updateUserEntry(entry.withValues(blankToNull(name), parsePlaceType(type),
+                blankToNull(address), blankToNull(city), blankToNull(countryCode), entry.osmSubtype()));
         statisticsDataVersionService.bump(user.getId());
         populateHistoryModel(requirePlace(user, placeId), parseTimezone(timezone), model);
         return "fragments/place-history :: history-list";
@@ -731,7 +733,8 @@ public class PlacesSettingsController {
     }
 
     private void storeUserEntry(SignificantPlace place, Long entryId, String validFrom, String validTo,
-                                String name, String address, String city, String countryCode, Model model) {
+                                String name, String address, String city, String countryCode, String type,
+                                Model model) {
         Instant from = parseInstant(validFrom);
         Instant to = parseInstant(validTo);
         if (placeHistoryJdbcService.hasUserEntryOverlapping(place.getId(), from, to, entryId)) {
@@ -739,13 +742,15 @@ public class PlacesSettingsController {
             return;
         }
         placeHistoryJdbcService.insert(new PlaceHistoryEntry(null, place.getId(), from, to,
-                blankToNull(name), blankToNull(address), blankToNull(city), blankToNull(countryCode),
-                null, PlaceHistoryEntry.Source.USER, null, 1L));
+                blankToNull(name), parsePlaceType(type), blankToNull(address), blankToNull(city),
+                blankToNull(countryCode), null, PlaceHistoryEntry.Source.USER, null, 1L));
     }
 
     private void populateHistoryModel(SignificantPlace place, ZoneId timezone, Model model) {
         List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
         DateTimeFormatter display = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(timezone);
+
+        model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
 
         List<HistoryEntryView> views = entries.stream()
                 .sorted(Comparator.comparing((PlaceHistoryEntry entry) -> !entry.isUserEntry())
@@ -754,6 +759,7 @@ public class PlacesSettingsController {
                         entry.id(),
                         entry.source().name(),
                         entry.name(),
+                        entry.type(),
                         entry.address(),
                         entry.city(),
                         entry.countryCode(),
@@ -792,6 +798,17 @@ public class PlacesSettingsController {
         try {
             return Instant.parse(value);
         } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static SignificantPlace.PlaceType parsePlaceType(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return SignificantPlace.PlaceType.valueOf(value);
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
@@ -846,9 +863,9 @@ public class PlacesSettingsController {
                                       LocalDateTime start, LocalDateTime end) {
     }
 
-    public record HistoryEntryView(Long id, String source, String name, String address, String city,
-                                   String countryCode, String validFrom, String validTo, String periodLabel,
-                                   boolean editable) {
+    public record HistoryEntryView(Long id, String source, String name, SignificantPlace.PlaceType type,
+                                   String address, String city, String countryCode, String validFrom,
+                                   String validTo, String periodLabel, boolean editable) {
     }
 
 }

@@ -8,6 +8,7 @@ public record PlaceHistoryEntry(Long id,
                                 Instant validFrom,
                                 Instant validTo,
                                 String name,
+                                SignificantPlace.PlaceType type,
                                 String address,
                                 String city,
                                 String countryCode,
@@ -35,24 +36,31 @@ public record PlaceHistoryEntry(Long id,
     }
 
     public PlaceHistoryEntry withId(Long id) {
-        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, address, city, countryCode, osmSubtype, source, osmVersion, version);
+        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, type, address, city, countryCode, osmSubtype, source, osmVersion, version);
     }
 
     public PlaceHistoryEntry withPlaceId(Long placeId) {
-        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, address, city, countryCode, osmSubtype, source, osmVersion, version);
+        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, type, address, city, countryCode, osmSubtype, source, osmVersion, version);
     }
 
-    public PlaceHistoryEntry withValues(String name, String address, String city, String countryCode, String osmSubtype) {
-        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, address, city, countryCode, osmSubtype, source, osmVersion, version);
+    public PlaceHistoryEntry withValues(String name, SignificantPlace.PlaceType type, String address, String city,
+                                        String countryCode, String osmSubtype) {
+        return new PlaceHistoryEntry(id, placeId, validFrom, validTo, name, type, address, city, countryCode, osmSubtype, source, osmVersion, version);
     }
 
     public static PlaceHistoryEntry openEnded(Long placeId, String name, String address, String city, String countryCode, Source source) {
-        return new PlaceHistoryEntry(null, placeId, null, null, name, address, city, countryCode, null, source, null, 1L);
+        return new PlaceHistoryEntry(null, placeId, null, null, name, null, address, city, countryCode, null, source, null, 1L);
     }
 
     public static PlaceHistoryEntry of(Long placeId, Instant validFrom, Instant validTo, String name, String address,
                                        String city, String countryCode, String osmSubtype, Source source, Long osmVersion) {
-        return new PlaceHistoryEntry(null, placeId, validFrom, validTo, name, address, city, countryCode, osmSubtype, source, osmVersion, 1L);
+        return new PlaceHistoryEntry(null, placeId, validFrom, validTo, name, null, address, city, countryCode, osmSubtype, source, osmVersion, 1L);
+    }
+
+    public static PlaceHistoryEntry of(Long placeId, Instant validFrom, Instant validTo, String name,
+                                       SignificantPlace.PlaceType type, String address, String city,
+                                       String countryCode, String osmSubtype, Source source, Long osmVersion) {
+        return new PlaceHistoryEntry(null, placeId, validFrom, validTo, name, type, address, city, countryCode, osmSubtype, source, osmVersion, 1L);
     }
 
     @Override

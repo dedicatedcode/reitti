@@ -1,6 +1,7 @@
 package com.dedicatedcode.reitti.service.geocoding.history;
 
 import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
+import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -34,14 +35,54 @@ class PlaceHistoryConsolidatorTest {
     }
 
     @Test
-    void keepsEntriesThatOnlyDifferInAddress() {
+    void mergesEntriesThatOnlyDifferInAddress() {
         List<PlaceHistoryEntry> consolidated = PlaceHistoryConsolidator.consolidate(List.of(
                 PlaceHistoryEntry.of(null, at("2012-01-01T00:00:00Z"), at("2013-01-01T00:00:00Z"),
                         "A", "Street 1", "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, null),
                 PlaceHistoryEntry.of(null, at("2013-01-01T00:00:00Z"), at("2014-01-01T00:00:00Z"),
                         "A", "Street 2", "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, null)));
 
+        assertThat(consolidated).hasSize(1);
+        assertThat(consolidated.getFirst().validFrom()).isEqualTo(at("2012-01-01T00:00:00Z"));
+        assertThat(consolidated.getFirst().address()).isEqualTo("Street 2");
+    }
+
+    @Test
+    void keepsEntriesWithADifferentCity() {
+        List<PlaceHistoryEntry> consolidated = PlaceHistoryConsolidator.consolidate(List.of(
+                PlaceHistoryEntry.of(null, at("2012-01-01T00:00:00Z"), at("2013-01-01T00:00:00Z"),
+                        "A", "Street 1", "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, null),
+                PlaceHistoryEntry.of(null, at("2013-01-01T00:00:00Z"), at("2014-01-01T00:00:00Z"),
+                        "A", "Street 1", "Potsdam", "DE", null, PlaceHistoryEntry.Source.OSM, null)));
+
         assertThat(consolidated).hasSize(2);
+    }
+
+    @Test
+    void keepsEntriesWithADifferentType() {
+        List<PlaceHistoryEntry> consolidated = PlaceHistoryConsolidator.consolidate(List.of(
+                new PlaceHistoryEntry(null, null, at("2012-01-01T00:00:00Z"), at("2015-01-01T00:00:00Z"),
+                        "A", SignificantPlace.PlaceType.RESTAURANT, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L),
+                new PlaceHistoryEntry(null, null, at("2015-01-01T00:00:00Z"), null,
+                        "A", SignificantPlace.PlaceType.HOTEL, null, null, null, null,
+                        PlaceHistoryEntry.Source.OSM, null, 1L)));
+
+        assertThat(consolidated).hasSize(2);
+        assertThat(consolidated.getFirst().type()).isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
+        assertThat(consolidated.getLast().type()).isEqualTo(SignificantPlace.PlaceType.HOTEL);
+    }
+
+    @Test
+    void mergesTypographicNameVariants() {
+        List<PlaceHistoryEntry> consolidated = PlaceHistoryConsolidator.consolidate(List.of(
+                PlaceHistoryEntry.of(null, at("2012-01-01T00:00:00Z"), at("2015-01-01T00:00:00Z"),
+                        "Cem's Diner", null, null, null, null, PlaceHistoryEntry.Source.OSM, null),
+                PlaceHistoryEntry.of(null, at("2015-01-01T00:00:00Z"), null,
+                        "Cem\u2019s  Diner", null, null, null, null, PlaceHistoryEntry.Source.OSM, null)));
+
+        assertThat(consolidated).hasSize(1);
+        assertThat(consolidated.getFirst().name()).isEqualTo("Cem\u2019s  Diner");
     }
 
     @Test

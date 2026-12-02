@@ -107,6 +107,7 @@ public class PaikkaResultHandler implements ResultHandler{
                     readInstant(entry.path("valid_from")),
                     readInstant(entry.path("valid_to")),
                     readName(entry.path("names")),
+                    determinePlaceType(entry.path("type").asText(null), entry.path("subtype").asText(null)),
                     readAddress(entry.path("address")),
                     entry.path("address").path("city").asText(null),
                     null,

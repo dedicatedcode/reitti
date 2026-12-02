@@ -38,6 +38,18 @@ public class PlaceNameResolver {
                 .orElseGet(() -> fallbackName(place));
     }
 
+    public SignificantPlace.PlaceType displayType(SignificantPlace place, Instant at) {
+        if (place == null) {
+            return SignificantPlace.PlaceType.OTHER;
+        }
+        if (place.isCategoryOverridden()) {
+            return place.getType();
+        }
+        return effectiveEntry(place, at)
+                .map(PlaceHistoryEntry::type)
+                .orElse(place.getType());
+    }
+
     public String fallbackName(SignificantPlace place) {
         if (StringUtils.hasText(place.getName())) {
             return place.getName();

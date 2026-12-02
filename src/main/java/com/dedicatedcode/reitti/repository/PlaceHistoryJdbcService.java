@@ -1,6 +1,7 @@
 package com.dedicatedcode.reitti.repository;
 
 import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
+import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -17,7 +18,7 @@ import java.util.Optional;
 public class PlaceHistoryJdbcService {
 
     private static final String SELECT = """
-            SELECT h.id, h.place_id, h.valid_from, h.valid_to, h.name, h.address, h.city,
+            SELECT h.id, h.place_id, h.valid_from, h.valid_to, h.name, h.type, h.address, h.city,
                    h.country_code, h.osm_subtype, h.source, h.osm_version, h.version
             FROM significant_place_history h
             """;
@@ -33,6 +34,7 @@ public class PlaceHistoryJdbcService {
                 toInstant(rs.getTimestamp("valid_from")),
                 toInstant(rs.getTimestamp("valid_to")),
                 rs.getString("name"),
+                rs.getString("type") != null ? SignificantPlace.PlaceType.valueOf(rs.getString("type")) : null,
                 rs.getString("address"),
                 rs.getString("city"),
                 rs.getString("country_code"),
@@ -86,8 +88,8 @@ public class PlaceHistoryJdbcService {
     public PlaceHistoryEntry insert(PlaceHistoryEntry entry) {
         Long id = jdbcTemplate.queryForObject("""
                         INSERT INTO significant_place_history
-                            (place_id, valid_from, valid_to, name, address, city, country_code, osm_subtype, source, osm_version)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            (place_id, valid_from, valid_to, name, type, address, city, country_code, osm_subtype, source, osm_version)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         RETURNING id
                         """,
                 Long.class,
@@ -95,6 +97,7 @@ public class PlaceHistoryJdbcService {
                 toTimestamp(entry.validFrom()),
                 toTimestamp(entry.validTo()),
                 entry.name(),
+                entry.type() != null ? entry.type().name() : null,
                 entry.address(),
                 entry.city(),
                 entry.countryCode(),
@@ -116,11 +119,12 @@ public class PlaceHistoryJdbcService {
     public void updateUserEntry(PlaceHistoryEntry entry) {
         int updated = jdbcTemplate.update("""
                         UPDATE significant_place_history
-                        SET name = ?, address = ?, city = ?, country_code = ?, osm_subtype = ?,
+                        SET name = ?, type = ?, address = ?, city = ?, country_code = ?, osm_subtype = ?,
                             updated_at = now(), version = version + 1
                         WHERE id = ? AND source = 'USER'
                         """,
                 entry.name(),
+                entry.type() != null ? entry.type().name() : null,
                 entry.address(),
                 entry.city(),
                 entry.countryCode(),
@@ -153,7 +157,7 @@ public class PlaceHistoryJdbcService {
                         LIMIT 1
                         """, rowMapper, placeId);
         if (entries.isEmpty()) {
-            insert(new PlaceHistoryEntry(null, placeId, null, null, name, address, city, countryCode, null,
+            insert(new PlaceHistoryEntry(null, placeId, null, null, name, null, address, city, countryCode, null,
                     PlaceHistoryEntry.Source.OSM, null, 1L));
             return;
         }
