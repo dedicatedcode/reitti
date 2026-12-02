@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -50,19 +52,79 @@ public class PlaceHistoryService {
 
     @Transactional
     public boolean refresh(User user, SignificantPlace place) {
-        Optional<GeocodeResult> resultOpt = geocodeServiceManager.reverseGeocode(place, true);
-        if (resultOpt.isEmpty()) {
+        Optional<GeocodeResult> candidate = resolveCandidate(place, place.getIdentity(), null, null);
+        if (candidate.isEmpty()) {
             return false;
         }
-        GeocodeResult result = resultOpt.get();
-        replaceOsmHistory(place.getId(), result);
-        significantPlaceJdbcService.updatePlaceSettings(user, place
-                .withIdentity(result.identity())
-                .withHistoryStatus(historyStatus(result))
-                .withHistoryTruncated(result.historyTruncated())
-                .withHistorySyncedAt(Instant.now()));
+        replaceOsmHistory(place.getId(), candidate.get());
+        significantPlaceJdbcService.updatePlaceSettings(user, withHistoryState(place, candidate.get()));
         log.info("Refreshed place history for place [{}]", place.getId());
         return true;
+    }
+
+    @Transactional
+    public SignificantPlace applyResult(User user, SignificantPlace place,
+                                        SignificantPlace.PlaceIdentity identity,
+                                        Double latitude, Double longitude,
+                                        String name, String address, String city, String countryCode) {
+        Optional<GeocodeResult> candidate = resolveCandidate(place, identity, latitude, longitude);
+        SignificantPlace updated;
+        if (candidate.isPresent()) {
+            replaceOsmHistory(place.getId(), candidate.get());
+            updated = withHistoryState(place, candidate.get());
+        } else {
+            placeHistoryJdbcService.replaceCurrentOsmValues(place.getId(), name, address, city, countryCode);
+            updated = place.withHistoryStatus(SignificantPlace.HistoryStatus.UNSUPPORTED)
+                    .withHistorySyncedAt(Instant.now());
+        }
+        return significantPlaceJdbcService.updatePlaceSettings(user, updated);
+    }
+
+    Optional<GeocodeResult> resolveCandidate(SignificantPlace place, SignificantPlace.PlaceIdentity identity,
+                                             Double latitude, Double longitude) {
+        SignificantPlace query = latitude != null && longitude != null
+                ? SignificantPlace.create(latitude, longitude)
+                : place;
+        List<GeocodeResult> candidates = geocodeServiceManager.reverseGeocodeCandidates(query, false);
+        return selectCandidate(candidates, identity != null ? identity : place.getIdentity(), place.getName());
+    }
+
+    static Optional<GeocodeResult> selectCandidate(List<GeocodeResult> candidates,
+                                                   SignificantPlace.PlaceIdentity identity,
+                                                   String placeName) {
+        if (candidates == null || candidates.isEmpty()) {
+            return Optional.empty();
+        }
+        if (identity != null) {
+            for (GeocodeResult candidate : candidates) {
+                if (sameEntity(identity, candidate.identity())) {
+                    return Optional.of(candidate);
+                }
+            }
+        }
+        String wanted = normalize(placeName);
+        if (wanted != null) {
+            for (GeocodeResult candidate : candidates) {
+                if (wanted.equals(normalize(candidate.label()))) {
+                    return Optional.of(candidate);
+                }
+            }
+        }
+        return Optional.of(candidates.getFirst());
+    }
+
+    private static boolean sameEntity(SignificantPlace.PlaceIdentity left, SignificantPlace.PlaceIdentity right) {
+        return left != null && right != null
+                && Objects.equals(left.osmType(), right.osmType())
+                && Objects.equals(left.osmId(), right.osmId());
+    }
+
+    static String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return normalized.isEmpty() ? null : normalized;
     }
 
     public SignificantPlace.HistoryStatus historyStatus(GeocodeResult result) {

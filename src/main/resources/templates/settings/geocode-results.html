@@ -41,15 +41,31 @@
                             <strong th:text="#{places.category.label}">Type:</strong>
                             <span th:text="#{${result.placeType.messageKey}}">Type</span>
                         </p>
+                        <p th:if="${result.history != null and !#lists.isEmpty(result.history)}">
+                            <span class="history-badge"
+                                  th:text="#{places.geocode.history.count(${#lists.size(result.history)})}">5 historical versions</span>
+                        </p>
+                        <p th:if="${result.historySupported and (result.history == null or #lists.isEmpty(result.history))}">
+                            <span class="history-badge history-badge-muted"
+                                  th:text="#{places.geocode.history.none}">no name changes</span>
+                        </p>
 
-                        <button type="button" class="btn btn-default apply-geocode-btn"
-                                th:attr="data-name=${result.label},
-                                     data-address=${result.street} + (${result.houseNumber != null} ? ' ' + ${result.houseNumber} : ''),
-                                     data-city=${result.city},
-                                     data-country=${result.countryCode},
-                                     data-type=${result.placeType != null ? result.placeType.name() : ''}">
-                            <span th:text="#{common.actions.apply}">Apply</span>
-                        </button>
+                        <form th:attr="hx-post=@{/settings/places/{placeId}/apply-geocode-result(placeId=${place.id()},returnUrl=${returnUrl})}"
+                              hx-target="#place-edit-root" hx-swap="outerHTML"
+                              hx-on::after-request="closeGeocodingDrawer()">
+                            <input type="hidden" name="name" th:value="${result.label}">
+                            <input type="hidden" name="address" th:value="${result.street} + (${result.houseNumber != null} ? ' ' + ${result.houseNumber} : '')">
+                            <input type="hidden" name="city" th:value="${result.city}">
+                            <input type="hidden" name="countryCode" th:value="${result.countryCode}">
+                            <input type="hidden" name="type" th:value="${result.placeType != null ? result.placeType.name() : ''}">
+                            <input type="hidden" name="osmType" th:if="${result.identity != null}" th:value="${result.identity.osmType}">
+                            <input type="hidden" name="osmId" th:if="${result.identity != null}" th:value="${result.identity.osmId}">
+                            <input type="hidden" name="latitude" th:if="${result.latitude != null}" th:value="${result.latitude}">
+                            <input type="hidden" name="longitude" th:if="${result.longitude != null}" th:value="${result.longitude}">
+                            <button type="submit" class="btn btn-default apply-geocode-btn">
+                                <span class="btn-text" th:text="#{common.actions.apply}">Apply</span>
+                            </button>
+                        </form>
                     </div>
                 </details>
             </div>

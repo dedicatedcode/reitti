@@ -1498,20 +1498,12 @@
             map.flyTo({center: [lng, lat], zoom: Math.max(map.getZoom(), 16), duration: 800});
         });
 
-        document.addEventListener('click', function(event) {
-            const btn = event.target.closest('.apply-geocode-btn');
-            if (btn) {
-                if (btn.dataset.name) document.getElementById('name').value = btn.dataset.name;
-                if (btn.dataset.address) document.getElementById('address').value = btn.dataset.address;
-                if (btn.dataset.city) document.getElementById('city').value = btn.dataset.city;
-                if (btn.dataset.country) document.getElementById('country').value = btn.dataset.country;
-                if (btn.dataset.type) document.getElementById('place-type').value = btn.dataset.type;
-
-                const drawer = document.getElementById('geocoding-drawer');
-                drawer.classList.remove('active');
-                drawer.innerHTML = '';
-            }
-        });
+        function closeGeocodingDrawer() {
+            const drawer = document.getElementById('geocoding-drawer');
+            if (!drawer) return;
+            drawer.classList.remove('active');
+            drawer.innerHTML = '';
+        }
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id === 'geocoding-drawer') {

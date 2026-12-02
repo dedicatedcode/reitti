@@ -30,7 +30,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -437,29 +436,32 @@ public class PlacesSettingsController {
                                      @RequestParam(required = false) String address,
                                      @RequestParam(required = false) String city,
                                      @RequestParam(required = false) String countryCode,
+                                     @RequestParam(required = false) String type,
+                                     @RequestParam(required = false) String osmType,
+                                     @RequestParam(required = false) Long osmId,
+                                     @RequestParam(required = false) Double latitude,
+                                     @RequestParam(required = false) Double longitude,
                                      @RequestParam(required = false) String returnUrl,
-                                     @RequestParam(defaultValue = "0") int page,
-                                     @RequestParam(defaultValue = "") String search,
                                      @AuthenticationPrincipal User user,
-                                     RedirectAttributes redirectAttributes) {
-        if (!this.placeJdbcService.exists(user, placeId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                                     Model model) {
+        SignificantPlace place = requirePlace(user, placeId);
+        if (type != null && !type.isBlank()) {
+            try {
+                place = place.withType(SignificantPlace.PlaceType.valueOf(type));
+            } catch (IllegalArgumentException ignored) {
+                // keep the existing type when the submitted value is unknown
+            }
         }
+        SignificantPlace.PlaceIdentity identity = osmId != null && osmType != null && !osmType.isBlank()
+                ? new SignificantPlace.PlaceIdentity(osmType, osmId, null)
+                : null;
 
-        try {
-            SignificantPlace place = placeJdbcService.findById(placeId).orElseThrow();
+        place = placeHistoryService.applyResult(user, place.withGeocoded(true), identity, latitude, longitude,
+                blankToNull(name), blankToNull(address), blankToNull(city), blankToNull(countryCode));
+        significantPlaceOverrideJdbcService.clear(user, place);
+        statisticsDataVersionService.bump(user.getId());
 
-            placeHistoryJdbcService.replaceCurrentOsmValues(placeId, blankToNull(name), blankToNull(address),
-                    blankToNull(city), blankToNull(countryCode));
-            placeJdbcService.updatePlaceSettings(user, place.withGeocoded(true));
-            significantPlaceOverrideJdbcService.clear(user, place);
-            redirectAttributes.addFlashAttribute("successMessage", i18nService.translate("places.geocode.success", new Object[]{}));
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", i18nService.translate("places.geocode.error", e.getMessage()));
-        }
-
-        String redirectUrl = returnUrl != null ? returnUrl : "/settings/places?page=" + page + "&search=" + search;
-        return "redirect:" + redirectUrl;
+        return getEditForm(placeId, returnUrl, user, model);
     }
 
     @PostMapping("/load-history")

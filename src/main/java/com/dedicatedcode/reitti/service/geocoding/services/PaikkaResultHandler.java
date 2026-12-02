@@ -65,11 +65,12 @@ public class PaikkaResultHandler implements ResultHandler{
                     best.path("subtype").asText()
             );
 
-            return result.withHistory(
-                    readIdentity(best),
-                    readHistory(best),
-                    historySupported,
-                    best.path("history_truncated").asBoolean(false));
+            return result.withLocation(best.path("lat").asDouble(), best.path("lon").asDouble())
+                    .withHistory(
+                            readIdentity(best),
+                            readHistory(best),
+                            historySupported,
+                            best.path("history_truncated").asBoolean(false));
         }).filter(Objects::nonNull).toList();
     }
 

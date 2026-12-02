@@ -10,16 +10,23 @@ public record GeocodeResult(String label, String street, String houseNumber, Str
                             SignificantPlace.PlaceIdentity identity,
                             List<PlaceHistoryEntry> history,
                             boolean historySupported,
-                            boolean historyTruncated) {
+                            boolean historyTruncated,
+                            Double latitude,
+                            Double longitude) {
 
     public GeocodeResult(String label, String street, String houseNumber, String city, String postcode,
                          String district, String countryCode, SignificantPlace.PlaceType placeType) {
-        this(label, street, houseNumber, city, postcode, district, countryCode, placeType, null, List.of(), false, false);
+        this(label, street, houseNumber, city, postcode, district, countryCode, placeType, null, List.of(), false, false, null, null);
     }
 
     public GeocodeResult withHistory(SignificantPlace.PlaceIdentity identity, List<PlaceHistoryEntry> history,
                                      boolean historySupported, boolean historyTruncated) {
         return new GeocodeResult(label, street, houseNumber, city, postcode, district, countryCode, placeType,
-                identity, history, historySupported, historyTruncated);
+                identity, history, historySupported, historyTruncated, latitude, longitude);
+    }
+
+    public GeocodeResult withLocation(Double latitude, Double longitude) {
+        return new GeocodeResult(label, street, houseNumber, city, postcode, district, countryCode, placeType,
+                identity, history, historySupported, historyTruncated, latitude, longitude);
     }
 }
