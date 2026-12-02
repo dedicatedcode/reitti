@@ -59,16 +59,16 @@
                                     th:selected="${placeType == entry.type()}">Type</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-small">
-                        <span class="btn-text" th:text="#{form.save}">Save</span>
-                    </button>
-                </form>
-                <form th:attr="hx-post=@{/settings/places/{placeId}/history/{id}/reset(placeId=${place.id()},id=${entry.id()})}"
-                      hx-target="#place-edit-root" hx-swap="outerHTML">
-                    <input type="hidden" name="timezone" th:value="${timezone}">
-                    <button type="submit" class="btn btn-small btn-danger">
-                        <span class="btn-text" th:text="#{places.history.action.reset}">Reset</span>
-                    </button>
+                    <div class="history-form-actions">
+                        <button type="submit" class="btn btn-small">
+                            <span class="btn-text" th:text="#{form.save}">Save</span>
+                        </button>
+                        <button type="button" class="btn btn-small btn-danger"
+                                th:attr="hx-post=@{/settings/places/{placeId}/history/{id}/reset(placeId=${place.id()},id=${entry.id()})}"
+                                hx-target="#place-edit-root" hx-swap="outerHTML">
+                            <span class="btn-text" th:text="#{places.history.action.reset}">Reset</span>
+                        </button>
+                    </div>
                 </form>
             </details>
 
@@ -106,9 +106,11 @@
                                     th:selected="${placeType == entry.type()}">Type</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-small">
-                        <span class="btn-text" th:text="#{form.save}">Save</span>
-                    </button>
+                    <div class="history-form-actions">
+                        <button type="submit" class="btn btn-small">
+                            <span class="btn-text" th:text="#{form.save}">Save</span>
+                        </button>
+                    </div>
                 </form>
             </details>
         </div>
