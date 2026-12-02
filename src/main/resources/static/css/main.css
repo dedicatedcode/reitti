@@ -1657,6 +1657,7 @@ input[type=file]::file-selector-button:hover {
 }
 
 
+body.timeline-hidden .timeline,
 body.timeline-hidden .timeline-scroll-indicator,
 body.timeline-hidden .timeline-container {
     width: 0;
