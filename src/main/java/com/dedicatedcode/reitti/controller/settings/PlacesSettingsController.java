@@ -769,7 +769,7 @@ public class PlacesSettingsController {
         List<HistoryEntryView> views = entries.stream()
                 .sorted(Comparator
                         .comparing(PlaceHistoryEntry::validFrom, Comparator.nullsFirst(Comparator.naturalOrder()))
-                        .thenComparing(entry -> !entry.isUserEntry())
+                        .thenComparing(PlaceHistoryEntry::isUserEntry)
                         .thenComparing(PlaceHistoryEntry::id, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(entry -> new HistoryEntryView(
                         entry.id(),

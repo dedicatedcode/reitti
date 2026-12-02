@@ -196,4 +196,18 @@ class PlacesHistoryIntegrationTest {
 
         assertThat(body.split("history-entry-form", -1)).hasSize(3);
     }
+
+    @Test
+    void overriddenPeriodsAreListedBeforeTheirOverride() throws Exception {
+        placeHistoryJdbcService.insert(PlaceHistoryEntry.of(place.getId(),
+                Instant.parse("2014-01-01T00:00:00Z"), null, "Custom Diner", null, null, null, null,
+                PlaceHistoryEntry.Source.USER, null));
+
+        String body = mockMvc.perform(get("/settings/places/{id}/history-fragment", place.getId()).with(user(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body.indexOf("overridden")).isGreaterThanOrEqualTo(0);
+        assertThat(body.indexOf("overridden")).isLessThan(body.indexOf(">custom<"));
+    }
 }
