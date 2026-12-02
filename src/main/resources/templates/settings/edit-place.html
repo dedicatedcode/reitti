@@ -351,9 +351,18 @@
         .history-entry-form summary {
             list-style: none;
             width: fit-content;
-            color: var(--color-highlight);
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            background: none;
+            font-weight: normal;
             font-size: 13px;
+            color: var(--color-highlight);
             cursor: pointer;
+        }
+
+        .history-entry-form summary:hover {
+            background: none;
         }
 
         .history-entry-form summary::-webkit-details-marker {
