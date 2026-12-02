@@ -118,7 +118,7 @@ class GeocodeJsonResultHandlerTest {
         List<GeocodeResult> result = handler.handle(mapper.readTree(json));
 
         assertEquals(1, result.size());
-        assertEquals("1 Pariser Platz", result.getFirst().label());
+        assertEquals("Pariser Platz 1", result.getFirst().label());
     }
 
     @Test
