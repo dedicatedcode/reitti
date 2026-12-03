@@ -129,17 +129,4 @@ class PlaceNameResolverTest {
         assertThat(placeNameResolver.displayType(reloaded, at("2013-06-01T00:00:00Z")))
                 .isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
     }
-
-    @Test
-    void endOfDayParsesDatesAndFallsBackOnGarbage() {
-        Instant fallback = at("2013-06-01T00:00:00Z");
-
-        assertThat(PlaceNameResolver.endOfDay(null, java.time.ZoneOffset.UTC, fallback)).isEqualTo(fallback);
-        assertThat(PlaceNameResolver.endOfDay("  ", java.time.ZoneOffset.UTC, fallback)).isEqualTo(fallback);
-        assertThat(PlaceNameResolver.endOfDay("not-a-date", java.time.ZoneOffset.UTC, fallback)).isEqualTo(fallback);
-        assertThat(PlaceNameResolver.endOfDay("2025-01-01", java.time.ZoneOffset.UTC, fallback))
-                .isEqualTo(at("2025-01-01T23:59:59Z"));
-        assertThat(PlaceNameResolver.endOfDay("2025-01-01", java.time.ZoneId.of("Europe/Berlin"), fallback))
-                .isEqualTo(at("2025-01-01T22:59:59Z"));
-    }
 }

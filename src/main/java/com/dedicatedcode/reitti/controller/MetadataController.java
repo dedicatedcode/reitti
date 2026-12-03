@@ -71,7 +71,7 @@ public class MetadataController {
         model.addAttribute("returnUrl", returnUrl);
         visit.ifPresent(p -> {
             model.addAttribute("name", placeNameResolver.displayName(p.getPlace(),
-                    PlaceNameResolver.endOfDay(nameAt, timezone, p.getStartTime())));
+                                                                     TimeUtil.endOfDay(nameAt, timezone, p.getStartTime())));
             model.addAttribute("timerange", TimeUtil.formatTimeRange(p.getStartTime(), p.getEndTime(), timezone, LocalDate.now(), userSettings));
         });
         trip.ifPresent(t -> model.addAttribute("timerange", TimeUtil.formatTimeRange(t.getStartTime(), t.getEndTime(), timezone, LocalDate.now(), userSettings)));
@@ -126,5 +126,4 @@ public class MetadataController {
             return "redirect:/";
         }
     }
-
 }

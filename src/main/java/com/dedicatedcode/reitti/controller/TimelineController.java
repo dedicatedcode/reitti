@@ -10,6 +10,7 @@ import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.model.security.UserSettings;
 import com.dedicatedcode.reitti.repository.*;
 import com.dedicatedcode.reitti.service.AvatarService;
+import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import com.dedicatedcode.reitti.service.SuppressedVisitService;
 import com.dedicatedcode.reitti.service.TimeUtil;
 import com.dedicatedcode.reitti.service.TimelineService;
@@ -21,7 +22,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -289,7 +289,7 @@ public class TimelineController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("visitId", id);
         model.addAttribute("placeName", placeNameResolver.displayName(visit.getPlace(),
-                PlaceNameResolver.endOfDay(nameAt, timezone, visit.getStartTime())));
+                                                                      TimeUtil.endOfDay(nameAt, timezone, visit.getStartTime())));
         model.addAttribute("visitStartTime", TimeUtil.adjustInstant(visit.getStartTime(), timezone));
         model.addAttribute("visitEndTime", TimeUtil.adjustInstant(visit.getEndTime(), timezone));
         return "fragments/visit-delete :: visit-delete-dialog";
