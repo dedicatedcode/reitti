@@ -53,7 +53,7 @@ public class TimelineService {
         UserSettings userSettings = userSettingsJdbcService.findByUserId(user.getId())
                 .orElse(UserSettings.defaultSettings(user.getId()));
         try {
-            return buildTimelineEntries(processedVisits, trips, userTimeZone, selectedDate, userSettings, ownData);
+            return buildTimelineEntries(processedVisits, trips, userTimeZone, selectedDate, userSettings, ownData, endOfDay);
         } catch (JacksonException e) {
             log.error("Unable to build timeline entries.", e);
             return Collections.emptyList();
@@ -68,7 +68,7 @@ public class TimelineService {
         UserSettings userSettings = userSettingsJdbcService.findByUserId(user.getId())
                 .orElse(UserSettings.defaultSettings(user.getId()));
         try {
-            return buildTimelineEntries(processedVisits, trips, userTimeZone, selectedDate, userSettings, ownData);
+            return buildTimelineEntries(processedVisits, trips, userTimeZone, selectedDate, userSettings, ownData, endOfDay);
         } catch (JacksonException e) {
             log.error("Unable to build timeline entries.", e);
             return Collections.emptyList();
@@ -78,7 +78,7 @@ public class TimelineService {
     /**
      * Build timeline entries from processed visits and trips
      */
-    private List<SingleTimelineEntry> buildTimelineEntries(List<ProcessedVisit> processedVisits, List<Trip> trips, ZoneId timezone, LocalDate selectedDate, UserSettings userSettings, boolean ownData) throws JacksonException {
+    private List<SingleTimelineEntry> buildTimelineEntries(List<ProcessedVisit> processedVisits, List<Trip> trips, ZoneId timezone, LocalDate selectedDate, UserSettings userSettings, boolean ownData, Instant rangeEnd) throws JacksonException {
         List<SingleTimelineEntry> entries = new ArrayList<>();
 
         for (ProcessedVisit visit : processedVisits) {
@@ -89,9 +89,9 @@ public class TimelineService {
                 entry.setResourceId(visit.getId());
                 entry.setType(SingleTimelineEntry.Type.VISIT);
                 entry.setPlace(place);
-                entry.setDisplayName(placeNameResolver.displayName(place, visit.getStartTime()));
+                entry.setDisplayName(placeNameResolver.displayName(place, rangeEnd));
                 entry.setCurrentName(placeNameResolver.fallbackName(place));
-                entry.setDisplayType(placeNameResolver.displayType(place, visit.getStartTime()));
+                entry.setDisplayType(placeNameResolver.displayType(place, rangeEnd));
                 entry.setStartTime(visit.getStartTime());
                 entry.setStartTimezone(visit.getPlace().getTimezone());
                 entry.setEndTime(visit.getEndTime());
