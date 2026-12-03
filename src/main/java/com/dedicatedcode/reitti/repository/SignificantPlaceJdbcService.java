@@ -279,11 +279,13 @@ public class SignificantPlaceJdbcService {
 
     }
 
+    @CacheEvict(cacheNames = "significant-places", allEntries = true)
     public void deleteForUser(User user) {
         this.jdbcTemplate.update("DELETE FROM geocoding_response WHERE significant_place_id IN (SELECT id FROM significant_places WHERE user_id = ?)", user.getId());
         this.jdbcTemplate.update("DELETE FROM significant_places WHERE user_id = ?", user.getId());
     }
 
+    @CacheEvict(cacheNames = "significant-places", allEntries = true)
     public void deleteForUser(User user, List<SignificantPlace> placesToRemove) {
         Long[] idList = placesToRemove.stream().map(SignificantPlace::getId).toList().toArray(Long[]::new);
         this.jdbcTemplate.update("""
@@ -291,6 +293,7 @@ public class SignificantPlaceJdbcService {
                 WHERE gr.significant_place_id = ANY(?)
                   AND EXISTS (SELECT 1 FROM significant_places sp WHERE sp.id = gr.significant_place_id AND sp.user_id = ?)
                 """, (Object) idList, user.getId());
+        this.jdbcTemplate.update("DELETE FROM significant_places_overrides WHERE user_id = ? AND place_id = ANY(?)", user.getId(), idList);
         this.jdbcTemplate.update("DELETE FROM significant_places WHERE user_id = ? AND id = ANY(?)", user.getId(), idList);
     }
 
