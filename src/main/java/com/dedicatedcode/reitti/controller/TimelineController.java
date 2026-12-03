@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -52,6 +53,7 @@ public class TimelineController {
     private final ProcessedVisitJdbcService processedVisitJdbcService;
     private final SuppressedVisitService suppressedVisitService;
     private final TimelineOverviewStatisticsService timelineOverviewStatisticsService;
+    private final PlaceNameResolver placeNameResolver;
     private final boolean h3Enabled;
 
     @Autowired
@@ -67,6 +69,7 @@ public class TimelineController {
                               ProcessedVisitJdbcService processedVisitJdbcService,
                               SuppressedVisitService suppressedVisitService,
                               TimelineOverviewStatisticsService timelineOverviewStatisticsService,
+                              PlaceNameResolver placeNameResolver,
                               @Value("${reitti.h3.enabled:false}") boolean h3Enabled) {
         this.userJdbcService = userJdbcService;
         this.avatarService = avatarService;
@@ -80,6 +83,7 @@ public class TimelineController {
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.suppressedVisitService = suppressedVisitService;
         this.timelineOverviewStatisticsService = timelineOverviewStatisticsService;
+        this.placeNameResolver = placeNameResolver;
         this.h3Enabled = h3Enabled;
     }
 
@@ -279,11 +283,13 @@ public class TimelineController {
     @GetMapping("/visits/{id}/delete-dialog")
     public String getVisitDeleteDialog(@PathVariable Long id,
                                        @RequestParam(required = false, defaultValue = "UTC") ZoneId timezone,
+                                       @RequestParam(required = false) Long nameAt,
                                        @AuthenticationPrincipal User user, Model model) {
         ProcessedVisit visit = processedVisitJdbcService.findByUserAndId(user, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Instant nameInstant = nameAt != null ? Instant.ofEpochSecond(nameAt) : visit.getStartTime();
         model.addAttribute("visitId", id);
-        model.addAttribute("placeName", visit.getPlace().getName());
+        model.addAttribute("placeName", placeNameResolver.displayName(visit.getPlace(), nameInstant));
         model.addAttribute("visitStartTime", TimeUtil.adjustInstant(visit.getStartTime(), timezone));
         model.addAttribute("visitEndTime", TimeUtil.adjustInstant(visit.getEndTime(), timezone));
         return "fragments/visit-delete :: visit-delete-dialog";
