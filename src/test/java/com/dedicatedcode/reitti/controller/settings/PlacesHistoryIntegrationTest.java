@@ -60,7 +60,8 @@ class PlacesHistoryIntegrationTest {
                 .andExpect(content().string(containsString("2012-01-01")))
                 .andExpect(content().string(containsString("2014-01-01")))
                 .andExpect(content().string(containsString("custom")))
-                .andExpect(content().string(containsString("Name history")));
+                .andExpect(content().string(containsString("Name history")))
+                .andExpect(content().string(containsString("name=\"countryCode\"")));
     }
 
     @Test
@@ -209,5 +210,25 @@ class PlacesHistoryIntegrationTest {
 
         assertThat(body.indexOf("overridden")).isGreaterThanOrEqualTo(0);
         assertThat(body.indexOf("overridden")).isLessThan(body.indexOf(">custom<"));
+    }
+
+    @Test
+    void editingTheCurrentPeriodChangesTheCategoryOfThePlace() throws Exception {
+        PlaceHistoryEntry osmEntry = placeHistoryJdbcService.findCurrentOsmEntry(place.getId()).orElseThrow();
+        PlaceHistoryEntry userEntry = placeHistoryJdbcService.insert(PlaceHistoryEntry.of(place.getId(),
+                osmEntry.validFrom(), null, "Kunstfabrik Schlot", SignificantPlace.PlaceType.HOTEL,
+                "Invalidenstraße 117", "Berlin", "de", null, PlaceHistoryEntry.Source.USER, null));
+
+        mockMvc.perform(post("/settings/places/{id}/history/{entryId}/update", place.getId(), userEntry.id())
+                        .with(csrf()).with(user(user))
+                        .param("name", "Kunstfabrik Schlot")
+                        .param("type", SignificantPlace.PlaceType.RESTAURANT.name())
+                        .param("countryCode", "de")
+                        .param("timezone", "Europe/Berlin"))
+                .andExpect(status().isOk());
+
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+        assertThat(reloaded.getType()).isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
+        assertThat(reloaded.getCountryCode()).isEqualTo("de");
     }
 }

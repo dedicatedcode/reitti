@@ -46,7 +46,13 @@
                     </div>
                     <div class="form-group">
                         <label th:text="#{places.history.dialog.country}">Country</label>
-                        <input type="text" name="countryCode" th:value="${entry.countryCode()}">
+                        <select name="countryCode">
+                            <option value="" th:text="#{form.select.placeholder}">Select...</option>
+                            <option th:each="country : ${availableCountries}"
+                                    th:value="${country.code}"
+                                    th:text="#{${country.messageKey}}"
+                                    th:selected="${country.code == entry.countryCode()}">Country</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label th:text="#{places.category.label}">Type</label>
@@ -93,7 +99,13 @@
                     </div>
                     <div class="form-group">
                         <label th:text="#{places.history.dialog.country}">Country</label>
-                        <input type="text" name="countryCode" th:value="${entry.countryCode()}">
+                        <select name="countryCode">
+                            <option value="" th:text="#{form.select.placeholder}">Select...</option>
+                            <option th:each="country : ${availableCountries}"
+                                    th:value="${country.code}"
+                                    th:text="#{${country.messageKey}}"
+                                    th:selected="${country.code == entry.countryCode()}">Country</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label th:text="#{places.category.label}">Type</label>

@@ -764,6 +764,7 @@ public class PlacesSettingsController {
         DateTimeFormatter display = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(timezone);
 
         model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
+        model.addAttribute("availableCountries", AvailableCountry.values());
 
         List<PlaceHistoryEntry> userEntries = entries.stream().filter(PlaceHistoryEntry::isUserEntry).toList();
         List<HistoryEntryView> views = entries.stream()
