@@ -745,11 +745,11 @@
         }
     }
 
-    function rangeEndEpochSeconds() {
+    function rangeEndDate() {
         try {
-            return getTimelineParams().endDateUtcSeconds;
+            return getTimelineParams().endDate;
         } catch (e) {
-            return Math.floor(Date.now() / 1000);
+            return null;
         }
     }
 

@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
 @Service
@@ -42,6 +45,17 @@ public class PlaceNameResolver {
         return effectiveEntry(place, at)
                 .map(PlaceHistoryEntry::type)
                 .orElse(place.getType());
+    }
+
+    public static Instant endOfDay(String date, ZoneId timezone, Instant fallback) {
+        if (date == null || date.isBlank()) {
+            return fallback;
+        }
+        try {
+            return LocalDate.parse(date.trim()).atTime(23, 59, 59).atZone(timezone).toInstant();
+        } catch (DateTimeParseException e) {
+            return fallback;
+        }
     }
 
     public String fallbackName(SignificantPlace place) {

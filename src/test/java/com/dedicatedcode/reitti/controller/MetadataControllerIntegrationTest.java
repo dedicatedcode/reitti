@@ -212,7 +212,7 @@ class MetadataControllerIntegrationTest {
 
         mockMvc.perform(get("/metadata/visit/{id}", visitId)
                         .param("timezone", "UTC")
-                        .param("nameAt", String.valueOf(Instant.parse("2025-01-01T23:00:00Z").getEpochSecond())))
+                        .param("nameAt", "2025-01-01"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("name", "New Name"));
     }
@@ -231,7 +231,7 @@ class MetadataControllerIntegrationTest {
 
         mockMvc.perform(get("/timeline/visits/{id}/delete-dialog", visitId)
                         .param("timezone", "UTC")
-                        .param("nameAt", String.valueOf(Instant.parse("2025-01-01T23:00:00Z").getEpochSecond())))
+                        .param("nameAt", "2025-01-01"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("placeName", "New Name"));
     }

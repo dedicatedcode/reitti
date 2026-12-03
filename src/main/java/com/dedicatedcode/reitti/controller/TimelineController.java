@@ -283,13 +283,13 @@ public class TimelineController {
     @GetMapping("/visits/{id}/delete-dialog")
     public String getVisitDeleteDialog(@PathVariable Long id,
                                        @RequestParam(required = false, defaultValue = "UTC") ZoneId timezone,
-                                       @RequestParam(required = false) Long nameAt,
+                                       @RequestParam(required = false) String nameAt,
                                        @AuthenticationPrincipal User user, Model model) {
         ProcessedVisit visit = processedVisitJdbcService.findByUserAndId(user, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        Instant nameInstant = nameAt != null ? Instant.ofEpochSecond(nameAt) : visit.getStartTime();
         model.addAttribute("visitId", id);
-        model.addAttribute("placeName", placeNameResolver.displayName(visit.getPlace(), nameInstant));
+        model.addAttribute("placeName", placeNameResolver.displayName(visit.getPlace(),
+                PlaceNameResolver.endOfDay(nameAt, timezone, visit.getStartTime())));
         model.addAttribute("visitStartTime", TimeUtil.adjustInstant(visit.getStartTime(), timezone));
         model.addAttribute("visitEndTime", TimeUtil.adjustInstant(visit.getEndTime(), timezone));
         return "fragments/visit-delete :: visit-delete-dialog";

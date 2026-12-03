@@ -52,7 +52,7 @@ public class MetadataController {
                               @PathVariable Long id,
                               Model model,
                               @RequestParam(defaultValue = "UTC") ZoneId timezone,
-                              @RequestParam(required = false) Long nameAt,
+                              @RequestParam(required = false) String nameAt,
                               @RequestParam(required = false) String returnUrl) {
 
         UserSettings userSettings = this.userSettingsJdbcService.getOrCreateDefaultSettings(user.getId());
@@ -70,8 +70,8 @@ public class MetadataController {
         model.addAttribute("availableMoods", Mood.values());
         model.addAttribute("returnUrl", returnUrl);
         visit.ifPresent(p -> {
-            java.time.Instant nameInstant = nameAt != null ? java.time.Instant.ofEpochSecond(nameAt) : p.getStartTime();
-            model.addAttribute("name", placeNameResolver.displayName(p.getPlace(), nameInstant));
+            model.addAttribute("name", placeNameResolver.displayName(p.getPlace(),
+                    PlaceNameResolver.endOfDay(nameAt, timezone, p.getStartTime())));
             model.addAttribute("timerange", TimeUtil.formatTimeRange(p.getStartTime(), p.getEndTime(), timezone, LocalDate.now(), userSettings));
         });
         trip.ifPresent(t -> model.addAttribute("timerange", TimeUtil.formatTimeRange(t.getStartTime(), t.getEndTime(), timezone, LocalDate.now(), userSettings)));
