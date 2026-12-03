@@ -8,6 +8,7 @@ import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.MagicLinkAccessLevel;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.ProcessedVisitJdbcService;
+import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import com.dedicatedcode.reitti.service.security.DataAccessGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,12 +35,15 @@ public class ProcessedVisitApiController {
     
     private final ProcessedVisitJdbcService processedVisitJdbcService;
     private final DataAccessGuard dataAccessGuard;
+    private final PlaceNameResolver placeNameResolver;
 
     @Autowired
     public ProcessedVisitApiController(ProcessedVisitJdbcService processedVisitJdbcService,
-                                       DataAccessGuard dataAccessGuard) {
+                                       DataAccessGuard dataAccessGuard,
+                                       PlaceNameResolver placeNameResolver) {
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.dataAccessGuard = dataAccessGuard;
+        this.placeNameResolver = placeNameResolver;
     }
 
     @GetMapping("/visits")
@@ -104,6 +108,7 @@ public class ProcessedVisitApiController {
             // Fetch processed visits in the time range
             List<ProcessedVisit> visits = processedVisitJdbcService.findByUserAndTimeOverlap(
                 userToFetchDataFrom, startOfRange, endOfRange);
+            Instant nameAt = endOfRange;
 
             // Group visits by place and create response
             Map<SignificantPlace, List<ProcessedVisit>> visitsByPlace = visits.stream()
@@ -117,7 +122,7 @@ public class ProcessedVisitApiController {
                     // Create PlaceInfo DTO
                     PlaceInfo placeInfo = new PlaceInfo(
                         place.getId(),
-                        place.getName(),
+                        placeNameResolver.displayName(place, nameAt),
                         place.getAddress(),
                         place.getCity(),
                         place.getCountryCode(),
