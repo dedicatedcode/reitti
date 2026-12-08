@@ -34,6 +34,7 @@
                 <div class="settings-card">
                     <h3 th:text="#{data.about.title}">About Data Processing</h3>
                     <p th:text="#{data.about.description}">This section allows you to manually trigger data processing operations. These operations normally run automatically on a schedule, but you can trigger them manually here if needed.</p>
+                    <p><em th:text="#{data.about.user-bound}">These operations apply only to your own data for the account you're signed in as. They do not affect any other users on this server.</em></p>
                     <p><strong th:text="#{data.about.warning}">Warning: Manual processing may take some time depending on the amount of data to process.</strong> </p>
                 </div>
 
@@ -64,26 +65,6 @@
                                 th:attr="hx-confirm=#{data.clear.reprocess.confirm}"
                                 th:text="#{data.clear.reprocess.button}">
                             Clear and Reprocess
-                        </button>
-                    </div>
-
-                    <div class="action-card" style="margin-top: 15px;" th:if="${isAdmin}">
-                        <h3 th:text="#{data.recalculate.user.title}">Recalculate a User's Data</h3>
-                        <p th:text="#{data.recalculate.user.description}">Delete all processed visits and trips for a given user and reprocess their full history from raw location points. Significant places are preserved.</p>
-                        <div class="alert alert-warning">
-                            <strong>⚠️ <span th:text="#{label.warning}">Warning:</span></strong> <span th:text="#{data.recalculate.user.warning}">This will permanently delete all visits, trips and processed visits for the selected user, then reprocess their entire history. This cannot be undone.</span>
-                        </div>
-                        <input type="text" id="recalculate-username" name="username"
-                               th:placeholder="#{data.recalculate.user.placeholder}"
-                               style="margin-bottom: 10px; width: 100%;">
-                        <button class="btn btn-danger"
-                                th:hx-post="@{/settings/manage-data/recalculate-user}"
-                                hx-target="#manage-data"
-                                hx-swap="innerHTML"
-                                hx-include="#recalculate-username"
-                                th:attr="hx-confirm=#{data.recalculate.user.confirm}"
-                                th:text="#{data.recalculate.user.button}">
-                            Recalculate User
                         </button>
                     </div>
 
