@@ -67,17 +67,21 @@ public class ProcessingPipelineTask implements Job {
     public void execute(TaskData event) {
         Optional<User> byUsername = this.userJdbcService.findByUsername(event.getUsername());
         if (byUsername.isPresent()) {
-            handleDataForUser(event.getJobId(), byUsername.get(), event.getPreviewId(), event.getTraceId(), event.getParentJobId(), event.isFullReprocess());
+            handleDataForUser(event.getJobId(), byUsername.get(), event.getPreviewId(), event.getTraceId(), event.getParentJobId(), event.isFullReprocess(), event.getStart(), event.getEnd());
         } else {
             log.warn("No user found for username: {}", event.getUsername());
         }
     }
 
-    private void handleDataForUser(UUID jobId, User user, String previewId, String traceId, UUID parentJobId, boolean fullReprocess) {
+    private void handleDataForUser(UUID jobId, User user, String previewId, String traceId, UUID parentJobId, boolean fullReprocess, Instant rangeStart, Instant rangeEnd) {
         userProcessingLock.locked(user, () -> {
-            long maxPoints = fullReprocess
-                    ? this.rawLocationPointJdbcService.countByUser(user)
-                    : this.rawLocationPointJdbcService.countUnprocessedByUser(user);
+            boolean rangeScoped = !fullReprocess && previewId == null && rangeStart != null && rangeEnd != null;
+
+            long maxPoints = rangeScoped
+                    ? this.rawLocationPointJdbcService.countUnprocessedByUserInRange(user, rangeStart, rangeEnd)
+                    : fullReprocess
+                            ? this.rawLocationPointJdbcService.countByUser(user)
+                            : this.rawLocationPointJdbcService.countUnprocessedByUser(user);
 
             AtomicInteger totalProcessed = new AtomicInteger();
             KeysetCursor cursor = new KeysetCursor();
@@ -89,6 +93,8 @@ public class ProcessingPipelineTask implements Job {
                 try {
                     if (fullReprocess) {
                         currentBatch = rawLocationPointJdbcService.findByUserOrderByTimestampWithKeyset(user, cursor.timestamp, batchSize);
+                    } else if (rangeScoped) {
+                        currentBatch = rawLocationPointJdbcService.findByUserAndProcessedIsFalseOrderByTimestampBetweenWithLimit(user, rangeStart, rangeEnd, batchSize);
                     } else if (previewId == null) {
                         currentBatch = rawLocationPointJdbcService.findByUserAndProcessedIsFalseOrderByTimestampWithLimit(user, batchSize, 0);
                     } else {
@@ -169,6 +175,8 @@ public class ProcessingPipelineTask implements Job {
         private final Instant receivedAt;
         private final String traceId;
         private final boolean fullReprocess;
+        private final Instant start;
+        private final Instant end;
 
         public TaskData(
                 String username,
@@ -183,7 +191,17 @@ public class ProcessingPipelineTask implements Job {
                 String traceId,
                 UUID jobId,
                 UUID parentJobId) {
-            this(username, previewId, traceId, Instant.now(), jobId, parentJobId, false);
+            this(username, previewId, traceId, Instant.now(), jobId, parentJobId, false, null, null);
+        }
+
+        public TaskData(String username,
+                        String previewId,
+                        String traceId,
+                        Instant receivedAt,
+                        UUID jobId,
+                        UUID parentJobId,
+                        boolean fullReprocess) {
+            this(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess, null, null);
         }
 
         @JsonCreator
@@ -193,8 +211,10 @@ public class ProcessingPipelineTask implements Job {
                         @JsonProperty("receivedAt") Instant receivedAt,
                         @JsonProperty("jobId") UUID jobId,
                         @JsonProperty("parentJobId") UUID parentJobId,
-                        @JsonProperty("fullReprocess") Boolean fullReprocess) {
-            this(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess != null && fullReprocess);
+                        @JsonProperty("fullReprocess") Boolean fullReprocess,
+                        @JsonProperty("start") Instant start,
+                        @JsonProperty("end") Instant end) {
+            this(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess != null && fullReprocess, start, end);
         }
 
         private TaskData(String username,
@@ -203,13 +223,17 @@ public class ProcessingPipelineTask implements Job {
                          Instant receivedAt,
                          UUID jobId,
                          UUID parentJobId,
-                         boolean fullReprocess) {
+                         boolean fullReprocess,
+                         Instant start,
+                         Instant end) {
             super(jobId, parentJobId);
             this.username = username;
             this.previewId = previewId;
             this.traceId = traceId;
             this.receivedAt = receivedAt != null ? receivedAt : Instant.now();
             this.fullReprocess = fullReprocess;
+            this.start = start;
+            this.end = end;
         }
 
         public static TaskData fromJson(String json) {
@@ -236,18 +260,30 @@ public class ProcessingPipelineTask implements Job {
             return fullReprocess;
         }
 
+        public Instant getStart() {
+            return start;
+        }
+
+        public Instant getEnd() {
+            return end;
+        }
+
+        public TaskData withRange(Instant start, Instant end) {
+            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess, start, end);
+        }
+
         public TaskData withFullReprocess() {
-            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, true);
+            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, true, start, end);
         }
 
         @Override
         public TaskData withJobId(UUID jobId) {
-            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess);
+            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess, start, end);
         }
 
         @Override
         public TaskData withParentJobId(UUID parentJobId) {
-            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess);
+            return new TaskData(username, previewId, traceId, receivedAt, jobId, parentJobId, fullReprocess, start, end);
         }
 
         @Override
@@ -258,6 +294,7 @@ public class ProcessingPipelineTask implements Job {
                     ", receivedAt=" + receivedAt +
                     ", traceId=" + traceId +
                     ", fullReprocess=" + fullReprocess +
+                    ", range=[" + start + " -> " + end + ']' +
                     '}';
         }
     }

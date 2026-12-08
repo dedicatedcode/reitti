@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.Optional;
+
 @Controller
 public class ManageDataController {
 
@@ -32,6 +34,7 @@ public class ManageDataController {
     private final I18nService i18n;
     private final JobSchedulingService jobScheduler;
     private final SourceLocationPointJdbcService sourceLocationPointJdbcService;
+    private final UserJdbcService userJdbcService;
 
     public ManageDataController(@Value("${reitti.data-management.enabled:false}") boolean dataManagementEnabled,
                                 @Value("${reitti.data-management.delete-all.hostname-verification.enabled:true}") boolean deleteAllHostnameVerificationEnabled,
@@ -41,7 +44,9 @@ public class ManageDataController {
                                 RawLocationPointJdbcService rawLocationPointJdbcService,
                                 UserSettingsJdbcService userSettingsJdbcService,
                                 I18nService i18nService,
-                                JobSchedulingService jobScheduler, SourceLocationPointJdbcService sourceLocationPointJdbcService) {
+                                JobSchedulingService jobScheduler,
+                                SourceLocationPointJdbcService sourceLocationPointJdbcService,
+                                UserJdbcService userJdbcService) {
         this.dataManagementEnabled = dataManagementEnabled;
         this.deleteAllHostnameVerificationEnabled = deleteAllHostnameVerificationEnabled;
         this.tripJdbcService = tripJdbcService;
@@ -52,6 +57,7 @@ public class ManageDataController {
         this.i18n = i18nService;
         this.jobScheduler = jobScheduler;
         this.sourceLocationPointJdbcService = sourceLocationPointJdbcService;
+        this.userJdbcService = userJdbcService;
     }
 
     @GetMapping("/settings/manage-data")
@@ -161,6 +167,43 @@ public class ManageDataController {
         model.addAttribute("deleteAllRequiresVerification", deleteAllHostnameVerificationEnabled);
         if (deleteAllHostnameVerificationEnabled) {
             model.addAttribute("serverHostname", request.getServerName());
+        }
+
+        return "settings/manage-data :: manage-data-content";
+    }
+
+    @PostMapping("/settings/manage-data/recalculate-user")
+    public String recalculateUser(@AuthenticationPrincipal User caller,
+                                  @RequestParam String username,
+                                  Model model) {
+        if (!dataManagementEnabled) {
+            throw new RuntimeException("Data management is not enabled");
+        }
+        model.addAttribute("isAdmin", caller.getRole() == Role.ADMIN);
+        model.addAttribute("dataManagementEnabled", true);
+        if (caller.getRole() != Role.ADMIN) {
+            model.addAttribute("errorMessage", i18n.translate("data.recalculate.user.error.not-admin"));
+            return "settings/manage-data :: manage-data-content";
+        }
+
+        Optional<User> targetUser = userJdbcService.findByUsername(username);
+        if (targetUser.isEmpty()) {
+            model.addAttribute("errorMessage", i18n.translate("data.recalculate.user.error.not-found", username));
+            return "settings/manage-data :: manage-data-content";
+        }
+
+        try {
+            User target = targetUser.get();
+            tripJdbcService.deleteAllForUser(target);
+            processedVisitJdbcService.deleteAllForUser(target);
+            this.jobScheduler.enqueueTask(processingTask, new ProcessingPipelineTask.TaskData(target.getUsername(), null, null).withFullReprocess(),
+                                          JobSchedulingService.Metadata.builder()
+                                                  .user(target)
+                                                  .friendlyName("Recalculate visits and trips")
+                                                  .jobType(JobType.LOCATION_PROCESSING).build());
+            model.addAttribute("successMessage", i18n.translate("data.recalculate.user.success", target.getUsername()));
+        } catch (Exception e) {
+            model.addAttribute("errorMessage", i18n.translate("data.recalculate.user.error", e.getMessage()));
         }
 
         return "settings/manage-data :: manage-data-content";
