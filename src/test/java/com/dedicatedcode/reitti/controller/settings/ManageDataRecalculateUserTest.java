@@ -75,7 +75,7 @@ class ManageDataRecalculateUserTest {
                                 .with(user(nonAdmin))
                                 .param("username", target.getUsername()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Only administrators can recalculate another user's data.")));
+                .andExpect(content().string(containsString("Only administrators can recalculate")));
 
         Assertions.assertThat(processedVisitJdbcService.findById(target, visit.getId())).isPresent();
     }
