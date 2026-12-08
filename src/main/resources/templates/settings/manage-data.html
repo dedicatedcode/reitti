@@ -67,6 +67,26 @@
                         </button>
                     </div>
 
+                    <div class="action-card" style="margin-top: 15px;" th:if="${isAdmin}">
+                        <h3 th:text="#{data.recalculate.user.title}">Recalculate a User's Data</h3>
+                        <p th:text="#{data.recalculate.user.description}">Delete all processed visits and trips for a given user and reprocess their full history from raw location points. Significant places are preserved.</p>
+                        <div class="alert alert-warning">
+                            <strong>⚠️ <span th:text="#{label.warning}">Warning:</span></strong> <span th:text="#{data.recalculate.user.warning}">This will permanently delete all visits, trips and processed visits for the selected user, then reprocess their entire history. This cannot be undone.</span>
+                        </div>
+                        <input type="text" id="recalculate-username" name="username"
+                               th:placeholder="#{data.recalculate.user.placeholder}"
+                               style="margin-bottom: 10px; width: 100%;">
+                        <button class="btn btn-danger"
+                                th:hx-post="@{/settings/manage-data/recalculate-user}"
+                                hx-target="#manage-data"
+                                hx-swap="innerHTML"
+                                hx-include="#recalculate-username"
+                                th:attr="hx-confirm=#{data.recalculate.user.confirm}"
+                                th:text="#{data.recalculate.user.button}">
+                            Recalculate User
+                        </button>
+                    </div>
+
                     <div class="action-card" style="margin-top: 15px;">
                         <h3 th:text="#{data.remove.all.title}">Remove All Data</h3>
                         <p th:text="#{data.remove.all.description}">Remove all data except significant places. This will permanently delete all raw location points, visits, trips, and processed visits while preserving your significant places.</p>

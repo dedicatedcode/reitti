@@ -200,6 +200,15 @@ public class RawLocationPointJdbcService {
         return jdbcTemplate.query(sql, rawLocationPointRowMapper, user.getId(), limit, offset);
     }
 
+    public List<RawLocationPoint> findByUserAndProcessedIsFalseOrderByTimestampBetweenWithLimit(User user, Instant start, Instant end, int limit) {
+        String sql = "SELECT rlp.id, rlp.source_point_id, rlp.accuracy_meters, rlp.elevation_meters, rlp.timestamp, rlp.user_id, ST_AsText(rlp.geom) as geom, rlp.processed, rlp.version " +
+                "FROM raw_location_points rlp " +
+                "WHERE rlp.user_id = ? AND rlp.processed = false AND rlp.timestamp >= ? AND rlp.timestamp < ? " +
+                "ORDER BY rlp.timestamp " +
+                "LIMIT ?";
+        return jdbcTemplate.query(sql, rawLocationPointRowMapper, user.getId(), Timestamp.from(start), Timestamp.from(end), limit);
+    }
+
     public List<RawLocationPoint> findByUserOrderByTimestampWithKeyset(User user, Instant afterTimestamp, int limit) {
         StringBuilder sql = new StringBuilder()
                 .append("SELECT rlp.id, rlp.source_point_id, rlp.accuracy_meters, rlp.elevation_meters, rlp.timestamp, rlp.user_id, ST_AsText(rlp.geom) as geom, rlp.processed, rlp.version ")
@@ -215,16 +224,6 @@ public class RawLocationPointJdbcService {
             return jdbcTemplate.query(sql.toString(), rawLocationPointRowMapper, user.getId(), after, limit);
         }
         return jdbcTemplate.query(sql.toString(), rawLocationPointRowMapper, user.getId(), limit);
-    }
-
-    public List<Integer> findDistinctYearsByUser(User user) {
-        String sql = """
-                SELECT DISTINCT EXTRACT(YEAR FROM day)
-                  FROM location_daily_summary
-                WHERE user_id = ?
-                ORDER BY EXTRACT(YEAR FROM day) DESC
-                """;
-        return jdbcTemplate.queryForList(sql, Integer.class, user.getId());
     }
 
     public RawLocationPoint create(User user, RawLocationPoint rawLocationPoint) {
@@ -312,7 +311,7 @@ public class RawLocationPointJdbcService {
     public void markAllAsUnprocessedForUser(User user, List<LocalDate> affectedDays) {
         this.jdbcTemplate.update("UPDATE raw_location_points SET processed = false WHERE user_id = ? AND date_trunc('day', timestamp) = ANY(?)",
                                  user.getId(),
-                                 affectedDays.stream().map(d -> Timestamp.valueOf(d.atStartOfDay())).toList().toArray(new Timestamp[0]));
+                                 affectedDays.stream().map(d -> Timestamp.valueOf(d.atStartOfDay())).toArray(Timestamp[]::new));
     }
 
     public void markUnprocessedForUserAndTimeRange(User user, Instant start, Instant end) {
@@ -403,7 +402,7 @@ public class RawLocationPointJdbcService {
                 WHERE user_id = ?
                   AND day >= ?::date AND day < ?::date
                 """;
-        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> new MapMetadata(
+        return jdbcTemplate.queryForObject(sql, (rs, _) -> new MapMetadata(
                 rs.getLong("min_ts"),
                 rs.getLong("max_ts"),
                 rs.getLong("total_count"),
@@ -426,6 +425,12 @@ public class RawLocationPointJdbcService {
     @SuppressWarnings("DataFlowIssue")
     public long countUnprocessedByUser(User user) {
         return this.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM raw_location_points WHERE user_id = ? AND processed = false", Long.class, user.getId());
+    }
+
+    @SuppressWarnings("DataFlowIssue")
+    public long countUnprocessedByUserInRange(User user, Instant start, Instant end) {
+        return this.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM raw_location_points WHERE user_id = ? AND processed = false AND timestamp >= ? AND timestamp < ?",
+                                                Long.class, user.getId(), Timestamp.from(start), Timestamp.from(end));
     }
 
     public void dropForReSeeding(User user, TimeRange timeRange) {
