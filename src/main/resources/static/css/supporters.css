@@ -1,0 +1,461 @@
+#supporters-map {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background-color: #010409;
+    background-image: radial-gradient(circle at center, #112233 0%, #010409 70%);
+    overflow: hidden;
+}
+
+.supporters-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 8;
+}
+
+.vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 34%, rgba(0, 0, 0, 0.26) 74%, rgba(0, 0, 0, 0.82) 100%);
+}
+
+/* ---------- orbit overlay (never blocks the map) ---------- */
+#orbit-svg {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
+#orbit-svg path {
+    pointer-events: none;
+}
+
+#orbit-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+}
+
+#orbit-layer .avatar-marker {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: auto;
+    will-change: transform, opacity;
+    width: 40px;
+    height: 40px;
+    border-width: 2px;
+    border-style: dashed;
+    box-shadow: 0 0 0 4px var(--color-highlight-transparent, rgba(245, 222, 179, 0.16)), 0 4px 18px rgba(0, 0, 0, 0.65);
+}
+
+#orbit-layer .avatar-marker .avatar-marker-initials {
+    font-size: 13px;
+}
+
+#orbit-layer .avatar-marker.selected {
+    box-shadow: 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.28)), 0 0 26px rgba(216, 189, 140, 0.5);
+}
+
+/* ---------- fireworks canvas ---------- */
+#supporters-fx {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+}
+
+/* ---------- panel ---------- */
+.supporters-panel {
+    position: fixed;
+    top: 64px;
+    right: 14px;
+    z-index: 9;
+    width: 320px;
+    max-height: calc(100vh - 120px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid var(--color-highlight-transparent, rgba(245, 222, 179, 0.6));
+    background: rgba(18, 20, 24, 0.92);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+    color: var(--color-text-white, #e3e3e3);
+    font-family: var(--sans-serif-font);
+}
+
+.supporters-panel > header {
+    position: static;
+    left: auto;
+    top: auto;
+    height: auto;
+    z-index: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: transparent;
+    backdrop-filter: none;
+    border-radius: 0;
+    color: inherit;
+    font-family: var(--sans-serif-font);
+}
+
+.supporters-panel h1 {
+    margin: 0;
+    font-family: var(--serif-font);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.supporters-panel h1 i {
+    color: var(--color-highlight);
+    font-size: 0.85em;
+    vertical-align: -0.05em;
+    margin-right: 7px;
+}
+
+.supporters-panel .supporters-count {
+    font-family: var(--sans-serif-font);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-highlight);
+    line-height: 1;
+}
+
+.supporters-intro {
+    padding: 13px 16px;
+    color: #adb4bb;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.supporters-intro strong {
+    display: block;
+    color: #f2f4f6;
+    font-weight: 600;
+}
+
+.supporters-panel-list {
+    overflow-y: auto;
+    padding: 0 8px 10px;
+    scrollbar-width: thin;
+}
+
+.supporters-group {
+    padding: 11px 8px 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8d959d;
+    display: flex;
+    justify-content: space-between;
+}
+
+.supporters-group:first-child {
+    border-top: 0;
+}
+
+.supporters-group b {
+    color: var(--color-highlight);
+    font-weight: 500;
+}
+
+.supporters-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-white, #e3e3e3);
+    text-align: left;
+    cursor: pointer;
+    font-family: var(--sans-serif-font);
+}
+
+.supporters-row:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.supporters-row-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.supporters-row-name {
+    display: block;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.supporters-row-where {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: #929aa2;
+}
+
+.supporters-privacy {
+    padding: 11px 16px 13px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: #808991;
+    line-height: 1.5;
+}
+
+.supporters-privacy span:first-child {
+    color: var(--color-highlight);
+}
+
+/* ---------- row avatars ---------- */
+.supporters-row .avatar-marker.small {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-width: 2px;
+}
+
+.supporters-row .avatar-marker.small .avatar-marker-initials {
+    font-size: 12px;
+}
+
+/* ---------- map markers ---------- */
+.supporters-map-marker {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.supporters-map-marker .avatar-marker {
+    transition: box-shadow 0.16s ease;
+}
+
+.supporters-map-marker .avatar-marker:hover {
+    box-shadow: 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.24)), 0 5px 24px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- stats ---------- */
+.supporters-stats {
+    position: fixed;
+    left: 20px;
+    bottom: 24px;
+    z-index: 8;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #9aa2a9;
+    font-family: var(--sans-serif-font);
+}
+
+.supporters-stats b {
+    color: var(--color-highlight);
+    font-weight: 500;
+}
+
+.supporters-stats i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--color-highlight-transparent, rgba(245, 222, 179, 0.7));
+}
+
+/* ---------- card ---------- */
+.supporters-card {
+    position: fixed;
+    z-index: 30;
+    width: min(320px, calc(100vw - 20px));
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid var(--color-highlight-transparent, rgba(245, 222, 179, 0.5));
+    background: rgba(15, 17, 21, 0.97);
+    color: var(--color-text-white, #e3e3e3);
+    box-shadow: 0 24px 62px rgba(0, 0, 0, 0.72);
+    font-family: var(--sans-serif-font);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px) scale(0.96);
+    transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.2, 1.15, 0.32, 1), visibility 0.18s;
+}
+
+.supporters-card.open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+.supporters-card .supporters-card-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #9aa2a9;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.supporters-card .supporters-card-close:hover {
+    background: transparent;
+    color: #fff;
+}
+
+.supporters-card-head {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+}
+
+.supporters-card-avatar {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+    border-radius: 50%;
+    border: 2px solid rgba(240, 220, 181, 0.95);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: #31363e;
+    color: #f3e1bd;
+}
+
+.supporters-card-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.supporters-card-avatar.initials {
+    font-family: var(--serif-font);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.supporters-card h2 {
+    margin: 0;
+    font-family: var(--serif-font);
+    font-size: 19px;
+}
+
+.supporters-card-loc {
+    margin: 4px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #929aa2;
+}
+
+.supporters-card-since {
+    display: inline-block;
+    margin-top: 13px;
+    padding: 4px 8px;
+    border: 1px solid var(--color-highlight-transparent, rgba(245, 222, 179, 0.3));
+    border-radius: 4px;
+    color: var(--color-highlight);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.supporters-card-note {
+    margin: 13px 0 0;
+    padding-left: 11px;
+    border-left: 2px solid var(--color-highlight-transparent, rgba(245, 222, 179, 0.5));
+    color: #c6ccd2;
+    font-size: 14px;
+    font-style: italic;
+    line-height: 1.6;
+}
+
+.supporters-card-note.soft {
+    font-style: normal;
+    color: #99a1a9;
+}
+
+.supporters-card-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.supporters-card-links a {
+    padding: 6px 9px;
+    border: 1px solid var(--color-highlight-transparent, rgba(245, 222, 179, 0.32));
+    border-radius: 4px;
+    color: #ecd7ab;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+.supporters-card-links a:hover {
+    background: var(--color-highlight-transparent, rgba(245, 222, 179, 0.14));
+    color: #fff3da;
+}
+
+.supporters-card-foot {
+    margin: 15px 0 0;
+    padding-top: 11px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9aa2a9;
+}
+
+@media (max-width: 760px) {
+    .supporters-panel {
+        top: auto;
+        bottom: 14px;
+        right: 10px;
+        width: min(320px, calc(100vw - 20px));
+        max-height: 40vh;
+    }
+
+    .supporters-stats {
+        display: none;
+    }
+
+    .supporters-nav {
+        position: relative;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #orbit-svg {
+        display: none;
+    }
+}
