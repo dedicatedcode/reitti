@@ -131,6 +131,12 @@
            th:title="#{settings.about.description}"
            th:text="#{settings.about}">About</a>
 
+        <a th:href="@{/settings/supporters}"
+           class="settings-nav-item"
+           th:classappend="${activeSection == 'supporters'} ? 'active' : ''"
+           th:title="#{settings.supporters.description}"
+           th:text="#{settings.supporters}">Supporters</a>
+
         <script th:inline="javascript">
             function appendTimezoneToLinks() {
                 const timezone = getUserTimezone();

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" th:lang="${#locale.toLanguageTag()}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{page.title.supporters}">Reitti - Supporters</title>
+
+    <link rel="icon" th:href="@{/img/logo-64x64.png}">
+    <link rel="apple-touch-icon" th:href="@{/img/logo.svg}">
+    <link rel="shortcut icon" type="image/x-icon" th:href="@{/img/logo-64x64.png}">
+    <link rel="stylesheet" th:href="@{/css/maplibre-gl.6.16.0.min.css}" href="/css/maplibre-gl.6.16.0.min.css">
+    <link rel="stylesheet" th:href="@{/css/lineicons.css}">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:href="@{/css/map.css}">
+    <link rel="stylesheet" th:href="@{/css/avatar-marker.css}">
+    <link rel="stylesheet" th:href="@{/css/supporters.css}">
+
+    <script th:src="@{/js/messages.js(v=${appVersion})}"></script>
+    <script th:src="@{/js/util.js}"></script>
+    <script th:src="@{/js/csrf.js(v=${appVersion})}"></script>
+    <script th:src="@{/js/vendor/htmx.min.js}"></script>
+    <script th:src="@{/js/vendor/deckgl.9.4.1.min.js}"></script>
+    <script th:src="@{/js/vendor/maplibre-gl.6.16.0.min.js}"></script>
+    <script th:src="@{/js/map-renderer.js(v=${appVersion})}"></script>
+</head>
+<body>
+
+<div id="supporters-map"></div>
+<div class="vignette"></div>
+
+<svg id="orbit-svg" aria-hidden="true">
+    <defs>
+        <mask id="orbit-back-mask">
+            <rect fill="#fff" x="0" y="0" width="100%" height="100%"/>
+            <circle id="orbit-mask-circle" fill="#000" cx="-999" cy="-999" r="0"/>
+        </mask>
+    </defs>
+    <path id="orbit-back" fill="none" stroke="rgba(216,189,140,.38)" stroke-width="1"
+          stroke-dasharray="1 5" stroke-linecap="round" mask="url(#orbit-back-mask)"/>
+    <path id="orbit-front" fill="none" stroke="rgba(216,189,140,.75)" stroke-width="1.2"/>
+</svg>
+<div id="orbit-layer" aria-label="Supporters in orbit"></div>
+<canvas id="supporters-fx" aria-hidden="true"></canvas>
+
+<div class="supporters-nav" th:replace="~{fragments/main-navigation :: main-navigation('settings')}"></div>
+
+<aside class="supporters-panel" id="supporters-panel">
+    <header>
+        <h1><i class="lni lni-heart"></i> <span th:text="#{supporters.title}">Our supporters</span></h1>
+        <span class="supporters-count" id="supporters-count">—</span>
+    </header>
+    <div class="supporters-intro">
+        <strong th:text="#{supporters.intro.thanks}">Thank you for being part of Reitti.</strong>
+        <span th:text="#{supporters.intro.body}">Every pin on this globe — and everyone in orbit — helped us get here.</span>
+    </div>
+    <div class="supporters-panel-list" id="supporters-list"></div>
+    <div class="supporters-privacy">
+        <span th:text="#{supporters.privacy.note}">Locations are shared by choice.</span>
+        <span th:text="#{supporters.privacy.orbit}">Supporters who prefer not to share one join the orbit.</span>
+    </div>
+</aside>
+
+<div class="supporters-stats" id="supporters-stats">
+    <b id="st-total">—</b><span th:text="#{supporters.stat.total}"> Supporters</span>
+    <i></i>
+    <b id="st-countries">—</b><span> Countries</span>
+    <i></i>
+    <b id="st-orbit">—</b><span> In orbit</span>
+</div>
+
+<div class="supporters-card" id="supporters-card" aria-hidden="true"></div>
+
+<script th:inline="javascript">
+    window.contextPath = /*[[@{/}]]*/ "/";
+    window.contextPath = window.contextPath.replace(/\/$/, '');
+    window.userSettings = /*[[${userSettings}]]*/ {};
+    window.reittiCustomMapStyles = /*[(${mapStylesJson})]*/ [];
+    window.reittiActiveMapStyleId = /*[[${activeMapStyleId}]]*/ null;
+    window.reittiSupporters = /*[(${supportersJson})]*/ [];
+</script>
+<script th:src="@{/js/supporters.js}"></script>
+</body>
+</html>
