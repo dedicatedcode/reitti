@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25-jre-alpine
+FROM eclipse-temurin:27-jre-alpine
 
 LABEL maintainer="dedicatedcode"
 LABEL org.opencontainers.image.source="https://github.com/dedicatedcode/reitti"
@@ -75,12 +75,12 @@ if [ "$(id -u)" = '0' ]; then
   fi
 
   # Execute as the reitti user
-  exec su-exec reitti java -XX:-UseBASE64Intrinsics $JAVA_OPTS -jar "$APP_HOME/app.jar" -Dspring.profiles.active=docker "$@"
+  exec su-exec reitti java $JAVA_OPTS -jar "$APP_HOME/app.jar" -Dspring.profiles.active=docker "$@"
 else
   echo "Warning: Container is running as UID $(id -u), not root."
   echo "Environment variables APP_UID/APP_GID/APP_EXTRA_GROUPS will be ignored."
   echo "Ensure your volumes have the correct permissions on the host."
-  exec java -XX:-UseBASE64Intrinsics $JAVA_OPTS -jar "$APP_HOME/app.jar" -Dspring.profiles.active=docker "$@"
+  exec java $JAVA_OPTS -jar "$APP_HOME/app.jar" -Dspring.profiles.active=docker "$@"
 fi
 EOF
 
@@ -93,8 +93,7 @@ HEALTHCHECK --interval=5s --timeout=3s --start-period=1s --retries=5 \
   CMD sh -c 'curl -f --max-time 2 "http://localhost:8080${BASE_PATH}/actuator/health" || (echo "Health check failed" && exit 1)'
 
 # Install su-exec for proper user switching and wget for healthcheck
-RUN apk add --no-cache su-exec curl attr
-RUN setfattr -n user.pax.flags -v "mr" /opt/java/openjdk/bin/java
+RUN apk add --no-cache su-exec curl
 
 # Run as root initially to allow UID/GID changes
 USER root
