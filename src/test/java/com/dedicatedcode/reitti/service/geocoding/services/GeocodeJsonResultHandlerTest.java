@@ -146,6 +146,78 @@ class GeocodeJsonResultHandlerTest {
     }
 
     @Test
+    void testHandleFallsBackToLocality() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "Pryvokzalna, Zaliznychnyi District, Lviv, Lviv Urban Hromada, Lviv Raion, Lviv Oblast, 79023, Ukraine",
+                          "locality": "Pryvokzalna",
+                          "district": "Zaliznychnyi District",
+                          "city": "Lviv"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("Pryvokzalna", result.getFirst().label());
+    }
+
+    @Test
+    void testHandleFallsBackToDistrict() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "Zaliznychnyi District, Lviv, Ukraine",
+                          "district": "Zaliznychnyi District",
+                          "city": "Lviv"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("Zaliznychnyi District", result.getFirst().label());
+    }
+
+    @Test
+    void testHandleFallsBackToCity() {
+        String json = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "geocoding": {
+                          "label": "Lviv, Ukraine",
+                          "city": "Lviv"
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertEquals(1, result.size());
+        assertEquals("Lviv", result.getFirst().label());
+    }
+
+    @Test
     void testHandleFallsBackToLabel() {
         String json = """
                 {
@@ -153,8 +225,7 @@ class GeocodeJsonResultHandlerTest {
                     {
                       "properties": {
                         "geocoding": {
-                          "label": "Somewhere in Berlin",
-                          "city": "Berlin"
+                          "label": "Somewhere in Berlin"
                         }
                       }
                     }

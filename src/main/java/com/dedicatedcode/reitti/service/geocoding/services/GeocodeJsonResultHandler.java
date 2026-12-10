@@ -28,11 +28,20 @@ public class GeocodeJsonResultHandler implements ResultHandler {
             String street = geocoding.path("street").asText("");
             String houseNumber = geocoding.path("housenumber").asText("");
             String address = (street + " " + houseNumber).trim();
+            String locality = geocoding.path("locality").asText("");
+            String district = geocoding.path("district").asText("");
+            String city = geocoding.path("city").asText("");
             String label;
             if (!name.isEmpty()) {
                 label = name;
             } else if (!address.isEmpty()) {
                 label = address;
+            } else if (!locality.isEmpty()) {
+                label = locality;
+            } else if (!district.isEmpty()) {
+                label = district;
+            } else if (!city.isEmpty()) {
+                label = city;
             } else {
                 label = geocoding.path("label").asText();
             }

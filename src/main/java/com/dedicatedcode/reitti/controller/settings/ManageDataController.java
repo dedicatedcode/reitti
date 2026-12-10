@@ -41,7 +41,8 @@ public class ManageDataController {
                                 RawLocationPointJdbcService rawLocationPointJdbcService,
                                 UserSettingsJdbcService userSettingsJdbcService,
                                 I18nService i18nService,
-                                JobSchedulingService jobScheduler, SourceLocationPointJdbcService sourceLocationPointJdbcService) {
+                                JobSchedulingService jobScheduler,
+                                SourceLocationPointJdbcService sourceLocationPointJdbcService) {
         this.dataManagementEnabled = dataManagementEnabled;
         this.deleteAllHostnameVerificationEnabled = deleteAllHostnameVerificationEnabled;
         this.tripJdbcService = tripJdbcService;
