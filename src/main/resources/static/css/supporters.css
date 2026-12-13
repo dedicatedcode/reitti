@@ -257,6 +257,54 @@
     box-shadow: 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.24)), 0 5px 24px rgba(0, 0, 0, 0.7);
 }
 
+/* ---------- tier rings (map, orbit and row avatars) ---------- */
+.avatar-marker.tier-waypoint {
+    border-color: var(--tier-waypoint, #8fa3b3);
+    box-shadow: 0 0 0 3px rgba(143, 163, 179, 0.28), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.avatar-marker.tier-cartographer {
+    border-color: var(--tier-cartographer, #d8bd8c);
+    box-shadow: 0 0 0 3px rgba(216, 189, 140, 0.34), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.avatar-marker.tier-atlas {
+    border-color: var(--tier-atlas, #e8a33d);
+    box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.4), 0 2px 12px rgba(232, 163, 61, 0.25);
+}
+
+#orbit-layer .avatar-marker.tier-waypoint,
+#orbit-layer .avatar-marker.tier-cartographer,
+#orbit-layer .avatar-marker.tier-atlas {
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.4), 0 4px 18px rgba(0, 0, 0, 0.65), 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.16));
+}
+
+.supporters-map-marker .avatar-marker.tier-waypoint:hover,
+.supporters-map-marker .avatar-marker.tier-cartographer:hover,
+.supporters-map-marker .avatar-marker.tier-atlas:hover {
+    box-shadow: 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.24)), 0 5px 24px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- tier badge on the card ---------- */
+.supporters-card-tier {
+    display: inline-block;
+    margin-top: 13px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(232, 163, 61, 0.4);
+    background: rgba(232, 163, 61, 0.12);
+    color: #e8a33d;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.supporters-card-tier + .supporters-card-since,
+.supporters-card-since + .supporters-card-tier {
+    margin-left: 6px;
+}
+
 /* ---------- stats ---------- */
 .supporters-stats {
     position: fixed;

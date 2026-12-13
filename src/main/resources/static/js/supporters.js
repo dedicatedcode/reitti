@@ -23,6 +23,14 @@
         const t = window.t || (k => k);
         const o = (k, fb) => { const s = t(k); return s.startsWith('??') || s === k ? fb : s; };
 
+        const TIERS = ['waypoint', 'cartographer', 'atlas'];
+        const tierSlug = tier => ((tier || '').trim().toLowerCase());
+        function tierLabel(person) {
+            const slug = tierSlug(person.tier);
+            if (!slug) return null;
+            return o('supporters.tier.' + slug, person.tier);
+        }
+
         const located = SUPPORTERS.filter(s => Array.isArray(s.location) && s.location.length === 2
             && Number.isFinite(s.location[0]) && Number.isFinite(s.location[1]));
         const orbiting = SUPPORTERS.filter(s => !Array.isArray(s.location) || s.location.length !== 2);
@@ -147,7 +155,9 @@
         function avatarEl(person, opts) {
             opts = opts || {};
             const el = document.createElement('span');
-            el.className = 'avatar-marker' + (opts.small ? ' small' : '') + (opts.dashed ? ' dashed' : '');
+            const tier = tierSlug(person.tier);
+            el.className = 'avatar-marker' + (opts.small ? ' small' : '') + (opts.dashed ? ' dashed' : '')
+                + (TIERS.includes(tier) ? ' tier-' + tier : '');
             if (person.avatarUrl) {
                 const img = document.createElement('img');
                 img.className = 'avatar-marker-img';
@@ -410,6 +420,7 @@
                     </div>
                 </div>
                 ${p.since ? `<span class="supporters-card-since">${o('supporters.since', 'Supporter since')} ${p.since}</span>` : ''}
+                ${tierLabel(p) ? `<span class="supporters-card-tier">${tierLabel(p)}</span>` : ''}
                 ${note}
                 ${links ? `<div class="supporters-card-links">${links}</div>` : ''}
                 <p class="supporters-card-foot">${o('supporters.thanks', 'Thank you')}, ${p.name.split(' ')[0]}</p>`;
