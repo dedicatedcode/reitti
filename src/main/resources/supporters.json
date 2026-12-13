@@ -1,0 +1,26 @@
+{
+  "supporters": [
+    {
+      "name": "Randy van den Berg",
+      "initials": "RB",
+      "since": "December 2027",
+      "tier": "cartographer",
+      "location": [
+        5.059816,
+        52.642064
+      ],
+      "city": "Hoorn",
+      "country": "Netherlands",
+      "links": [
+        {
+          "label": "Mastadon",
+          "url": "@randy@mastodon.rmict.nl"
+        },
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Randymartin1991"
+        }
+      ]
+    }
+  ]
+}
