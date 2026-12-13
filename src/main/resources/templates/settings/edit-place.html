@@ -402,7 +402,7 @@
                             <option value="" th:text="#{form.select.placeholder}">Select...</option>
                             <option th:each="country : ${availableCountries}"
                                     th:value="${country.code}"
-                                    th:text="#{${country.messageKey}}"
+                                    th:text="${country.getDisplayName(#locale)}"
                                     th:selected="${country.code == place.countryCode()}">Country</option>
                         </select>
                     </div>

@@ -208,7 +208,7 @@
                     <label class="btn language-btn" th:each="language : ${availableLanguages}">
                         <input type="radio" name="preferred_language" th:value="${language}" value="en" th:checked="${selectedLanguage == language}" style="display: none;">
                         <span class="language-flag" th:text="${language.symbol}">🇺🇸</span>
-                        <span th:text="#{${language.messageKey}}" class="language-name">English</span>
+                        <span th:text="${language.getDisplayName(#locale)}" class="language-name">English</span>
                     </label>
                 </div>
             </div>
