@@ -9,6 +9,7 @@ import com.dedicatedcode.reitti.repository.DeviceJdbcService;
 import com.dedicatedcode.reitti.service.AvatarService;
 import com.dedicatedcode.reitti.service.ContextPathHolder;
 import com.dedicatedcode.reitti.service.I18nService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -29,7 +30,6 @@ import java.util.Map;
 @Controller
 @RequestMapping("/settings/devices")
 public class DeviceSettingsController {
-    // Avatar constraints
     private static final long MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2MB
     private static final String[] ALLOWED_CONTENT_TYPES = {
             "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"
@@ -43,16 +43,20 @@ public class DeviceSettingsController {
     private final AvatarService avatarService;
     private final I18nService i18n;
     private final ContextPathHolder contextPathHolder;
+    private final boolean dataManagementEnabled;
 
     public DeviceSettingsController(DeviceJdbcService deviceJdbcService,
                                     ApiTokenJdbcService apiTokenJdbcService,
                                     AvatarService avatarService,
-                                    I18nService i18n, ContextPathHolder contextPathHolder) {
+                                    I18nService i18n,
+                                    ContextPathHolder contextPathHolder,
+                                    @Value("${reitti.data-management.enabled:false}") boolean dataManagementEnabled) {
         this.deviceJdbcService = deviceJdbcService;
         this.apiTokenJdbcService = apiTokenJdbcService;
         this.avatarService = avatarService;
         this.i18n = i18n;
         this.contextPathHolder = contextPathHolder;
+        this.dataManagementEnabled = dataManagementEnabled;
     }
 
     @GetMapping
@@ -61,6 +65,7 @@ public class DeviceSettingsController {
                           Model model) {
         model.addAttribute("activeSection", "devices");
         model.addAttribute("isAdmin", user.getRole() == Role.ADMIN);
+        model.addAttribute("dataManagementEnabled", dataManagementEnabled);
         model.addAttribute("defaultColors", getDefaultColors());
         model.addAttribute("defaultAvatars", DEFAULT_AVATARS);
         model.addAttribute("devices", deviceJdbcService.getAll(user).stream()
@@ -97,8 +102,7 @@ public class DeviceSettingsController {
     }
 
     @GetMapping("/create-form")
-    public String createForm(@AuthenticationPrincipal User user,
-                             Model model) {
+    public String createForm(Model model) {
         model.addAttribute("defaultColors", getDefaultColors());
         model.addAttribute("defaultAvatars", DEFAULT_AVATARS);
         return "settings/fragments/devices :: device-edit-form";
