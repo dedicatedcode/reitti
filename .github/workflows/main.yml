@@ -9,6 +9,7 @@ on:
 
 permissions:
   packages: write
+  contents: write
 
 jobs:
   build-and-publish-develop:
@@ -17,6 +18,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - name: Generate supporters list
+        run: |
+          chmod +x scripts/generate-supporters.sh
+          ./scripts/generate-supporters.sh
+      - name: Commit supporters list if changed
+        run: |
+          if git diff --quiet -- SUPPORTERS.md; then
+            echo "SUPPORTERS.md unchanged; nothing to commit"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add SUPPORTERS.md
+            git commit -m "Update SUPPORTERS.md from supporters.json"
+            git push origin "${{ github.ref_name }}"
+          fi
       - name: Set up Maven
         uses: ./.github/actions/setup-maven
         with:
