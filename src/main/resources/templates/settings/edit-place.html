@@ -141,6 +141,12 @@
             font-weight: 600;
             margin: 0 0 8px 0;
             color: var(--color-highlight);
+            font-family: var(--serif-font);
+        }
+
+        .drawer-title,
+        .panel-title {
+            font-family: var(--serif-font);
         }
 
         .sidebar-subtitle {
@@ -185,6 +191,37 @@
             right: 372px;
             width: auto;
             display: none;
+        }
+
+        .history-panel {
+            position: absolute;
+            top: 68px;
+            left: 372px;
+            width: 324px;
+            display: none;
+        }
+
+        .history-panel.active {
+            display: block;
+        }
+
+        .history-panel .history-close {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+        }
+
+        .history-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--color-highlight);
+            font-size: 13px;
+            text-decoration: none;
+        }
+
+        .history-link:hover {
+            text-decoration: underline;
         }
 
         .geocoding-drawer.active {
@@ -288,6 +325,80 @@
             opacity: 0.7;
             font-size: 13px;
             margin: 0;
+        }
+
+        .history-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px;
+            border-bottom: 1px solid #525252;
+        }
+
+        .history-row-head {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .history-period {
+            color: var(--color-text-white);
+            opacity: 0.65;
+            font-size: 12px;
+        }
+
+        .history-address {
+            color: var(--color-text-white);
+            opacity: 0.6;
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .history-source {
+            color: var(--color-text-white);
+            opacity: 0.8;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .history-source-muted {
+            opacity: 0.45;
+        }
+
+        .history-row-overridden {
+            opacity: 0.55;
+        }
+
+        .history-form-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .history-entry-form summary {
+            list-style: none;
+            width: fit-content;
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            background: none;
+            font-weight: normal;
+            font-size: 13px;
+            color: var(--color-highlight);
+            cursor: pointer;
+        }
+
+        .history-entry-form summary:hover {
+            background: none;
+        }
+
+        .history-entry-form summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .history-entry-form summary:hover {
+            text-decoration: underline;
         }
 
         .suppressed-visit-row {
@@ -416,6 +527,13 @@
                                     th:selected="${placeType == place.type()}">Type</option>
                         </select>
                     </div>
+
+                    <div class="form-group" th:if="${historyEntryCount != null and historyEntryCount > 1}">
+                        <a href="#" class="history-link" onclick="openHistoryPanel(); return false;">
+                            <span class="lni lni-history"></span>
+                            <span th:text="#{places.history.link(${historyEntryCount})}">History (3 entries)</span>
+                        </a>
+                    </div>
                 </form>
 
                 <div class="polygon-actions">
@@ -492,6 +610,8 @@
     <div id="geocoding-drawer" class="sidebar geocoding-drawer">
         <!-- Geocoding response content will be loaded here via HTMX -->
     </div>
+
+    <div id="history-panel" class="sidebar history-panel"></div>
 
     <div id="zone-name-dialog" class="reitti-dialog" role="dialog" aria-hidden="true">
         <div class="reitti-dialog-backdrop"></div>
@@ -1260,6 +1380,8 @@
         }
 
         function deselectPlace() {
+            closeHistoryPanel();
+            closeGeocodingDrawer();
             polygonEditor.reset();
             polygonEditor.loadNearbyPlaces([]);
             const template = document.getElementById('place-empty-template');
@@ -1356,7 +1478,52 @@
             const newUrl = window.contextPath + '/settings/places/' + place.id + '/edit' +
                 (returnUrl ? '?returnUrl=' + encodeURIComponent(returnUrl) : '');
             window.history.replaceState({}, '', newUrl);
+
+            closeHistoryPanel();
+            if (historyPanelNeedsRefresh) {
+                historyPanelNeedsRefresh = false;
+                openHistoryPanel();
+            }
         });
+
+        let historyPanelNeedsRefresh = false;
+
+        document.body.addEventListener('htmx:beforeRequest', function(event) {
+            const source = event.detail.elt;
+            if (source && source.closest && source.closest('#history-panel')) {
+                historyPanelNeedsRefresh = true;
+            }
+        });
+
+        document.body.addEventListener('htmx:afterSettle', function(event) {
+            if (event.detail.target.id === 'history-panel') {
+                historyPanelNeedsRefresh = false;
+            }
+        });
+
+        function openHistoryPanel() {
+            const panel = document.getElementById('history-panel');
+            if (!panel) return;
+            const place = window.currentPlaceData;
+            if (!place || !place.id) return;
+            const drawer = document.getElementById('geocoding-drawer');
+            if (drawer) {
+                drawer.classList.remove('active');
+                drawer.innerHTML = '';
+            }
+            panel.classList.add('active');
+            htmx.ajax('GET', window.contextPath + '/settings/places/' + place.id + '/history-fragment', {
+                target: '#history-panel',
+                swap: 'innerHTML'
+            });
+        }
+
+        function closeHistoryPanel() {
+            const panel = document.getElementById('history-panel');
+            if (!panel) return;
+            panel.classList.remove('active');
+            panel.innerHTML = '';
+        }
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id !== 'suppressed-section') return;
@@ -1393,23 +1560,27 @@
             map.flyTo({center: [lng, lat], zoom: Math.max(map.getZoom(), 16), duration: 800});
         });
 
-        document.addEventListener('click', function(event) {
-            const btn = event.target.closest('.apply-geocode-btn');
-            if (btn) {
-                if (btn.dataset.name) document.getElementById('name').value = btn.dataset.name;
-                if (btn.dataset.address) document.getElementById('address').value = btn.dataset.address;
-                if (btn.dataset.city) document.getElementById('city').value = btn.dataset.city;
-                if (btn.dataset.country) document.getElementById('country').value = btn.dataset.country;
-                if (btn.dataset.type) document.getElementById('place-type').value = btn.dataset.type;
+        function closeGeocodingDrawer() {
+            const drawer = document.getElementById('geocoding-drawer');
+            if (!drawer) return;
+            drawer.classList.remove('active');
+            drawer.innerHTML = '';
+            window.__reittiGeoBoundaries = {};
+        }
 
-                const drawer = document.getElementById('geocoding-drawer');
-                drawer.classList.remove('active');
-                drawer.innerHTML = '';
-            }
-        });
+        window.reittiLoadGeoCodeBoundary = function(button) {
+            const key = button.dataset ? button.dataset.bkey : null;
+            const points = (window.__reittiGeoBoundaries || {})[key];
+            if (!points || points.length < 3) return;
+            polygonEditor.clearPolygon();
+            polygonEditor.loadExistingPolygon(points);
+            const centroid = calculatePolygonCentroid(polygonEditor.getPolygonPoints());
+            updateCoordinatesDisplay(centroid.lat, centroid.lng);
+        };
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id === 'geocoding-drawer') {
+                closeHistoryPanel();
                 const drawer = document.getElementById('geocoding-drawer');
                 drawer.classList.add('active');
 
@@ -1418,8 +1589,15 @@
                     closeBtn.addEventListener('click', function() {
                         drawer.classList.remove('active');
                         drawer.innerHTML = '';
+                        window.__reittiGeoBoundaries = {};
                     });
                 }
+
+                drawer.querySelectorAll('.load-boundary-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        window.reittiLoadGeoCodeBoundary(btn);
+                    });
+                });
             }
         });
 

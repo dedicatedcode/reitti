@@ -96,4 +96,23 @@ class TimeUtilTest {
         assertEquals(LocalDate.of(2026, 9, 11), TimeUtil.effectiveToday(now, LocalTime.MIDNIGHT));
         assertEquals(LocalDate.of(2026, 9, 11), TimeUtil.effectiveToday(now, null));
     }
+
+    @Test
+    void endOfDay_fromDateString_usesTheEndOfTheDayInTheGivenZone() {
+        Instant fallback = Instant.parse("2013-06-01T00:00:00Z");
+
+        assertEquals(Instant.parse("2025-01-01T23:59:59Z"),
+                     TimeUtil.endOfDay("2025-01-01", java.time.ZoneOffset.UTC, fallback));
+        assertEquals(Instant.parse("2025-01-01T22:59:59Z"),
+                     TimeUtil.endOfDay("2025-01-01", TZ, fallback));
+    }
+
+    @Test
+    void endOfDay_fromDateString_fallsBackOnMissingOrInvalidInput() {
+        Instant fallback = Instant.parse("2013-06-01T00:00:00Z");
+
+        assertEquals(fallback, TimeUtil.endOfDay(null, TZ, fallback));
+        assertEquals(fallback, TimeUtil.endOfDay("  ", TZ, fallback));
+        assertEquals(fallback, TimeUtil.endOfDay("not-a-date", TZ, fallback));
+    }
 }

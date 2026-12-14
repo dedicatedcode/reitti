@@ -9,11 +9,11 @@
     </div>
 
     <div class="drawer-content">
-        <div th:each="providerEntry : ${geocodingResults}" class="settings-card">
+        <div th:each="providerEntry, providerIter : ${geocodingResults}" class="settings-card">
             <h4 th:text="${providerEntry.key}">Provider Name</h4>
 
             <div>
-                <details th:each="result : ${providerEntry.value}">
+                <details th:each="result, resultIter : ${providerEntry.value}">
                     <summary th:text="${result.label ?: #messages.msg('places.geocode.unknown.label')}">Result Label
                     </summary>
                     <div>
@@ -41,15 +41,41 @@
                             <strong th:text="#{places.category.label}">Type:</strong>
                             <span th:text="#{${result.placeType.messageKey}}">Type</span>
                         </p>
+                        <p th:if="${result.history != null and !#lists.isEmpty(result.history)}">
+                            <span class="history-badge"
+                                  th:text="#{places.geocode.history.count(${#lists.size(result.history)})}">5 historical versions</span>
+                        </p>
+                        <p th:if="${result.historySupported and (result.history == null or #lists.isEmpty(result.history))}">
+                            <span class="history-badge history-badge-muted"
+                                  th:text="#{places.geocode.history.none}">no name changes</span>
+                        </p>
 
-                        <button type="button" class="btn btn-default apply-geocode-btn"
-                                th:attr="data-name=${result.label},
-                                     data-address=${result.street} + (${result.houseNumber != null} ? ' ' + ${result.houseNumber} : ''),
-                                     data-city=${result.city},
-                                     data-country=${result.countryCode},
-                                     data-type=${result.placeType != null ? result.placeType.name() : ''}">
-                            <span th:text="#{common.actions.apply}">Apply</span>
-                        </button>
+                        <form th:attr="hx-post=@{/settings/places/{placeId}/apply-geocode-result(placeId=${place.id()},returnUrl=${returnUrl})}"
+                              hx-target="#place-edit-root" hx-swap="outerHTML"
+                              hx-on::after-request="closeGeocodingDrawer()">
+                            <input type="hidden" name="name" th:value="${result.label}">
+                            <input type="hidden" name="address" th:value="${result.street} + (${result.houseNumber != null} ? ' ' + ${result.houseNumber} : '')">
+                            <input type="hidden" name="city" th:value="${result.city}">
+                            <input type="hidden" name="countryCode" th:value="${result.countryCode}">
+                            <input type="hidden" name="type" th:value="${result.placeType != null ? result.placeType.name() : ''}">
+                            <input type="hidden" name="osmType" th:if="${result.identity != null}" th:value="${result.identity.osmType}">
+                            <input type="hidden" name="osmId" th:if="${result.identity != null}" th:value="${result.identity.osmId}">
+                            <input type="hidden" name="latitude" th:if="${result.latitude != null}" th:value="${result.latitude}">
+                            <input type="hidden" name="longitude" th:if="${result.longitude != null}" th:value="${result.longitude}">
+                            <button type="submit" class="btn btn-default apply-geocode-btn">
+                                <span class="btn-text" th:text="#{common.actions.apply}">Apply</span>
+                            </button>
+                            <button type="button" class="btn btn-default apply-geocode-btn load-boundary-btn"
+                                    th:if="${result.boundary != null and !result.boundary.isEmpty()}"
+                                    th:attr="data-bkey=${providerIter.index + '_' + resultIter.index}">
+                                <span class="btn-text" th:text="#{places.geocode.load.boundary}">Load Boundary</span>
+                            </button>
+                            <script th:inline="javascript">
+                                if (!window.__reittiGeoBoundaries) window.__reittiGeoBoundaries = {};
+                                var bkey = /*[[${providerIter.index + '_' + resultIter.index}]]*/ '0_0';
+                                window.__reittiGeoBoundaries[bkey] = /*[[${result.boundary}]]*/ [];
+                            </script>
+                        </form>
                     </div>
                 </details>
             </div>

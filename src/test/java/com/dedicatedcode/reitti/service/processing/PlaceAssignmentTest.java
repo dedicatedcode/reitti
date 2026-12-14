@@ -55,7 +55,7 @@ class PlaceAssignmentTest {
     @Test
     void visitInsideAPlacePolygonBelongsToThatPlaceEvenIfAnotherCentroidIsCloser() {
         SignificantPlace store = testingService.newSignificantPlace(user, 53.5500, 10.0000, "Store");
-        significantPlaceJdbcService.update(user, store.withPolygon(List.of(
+        significantPlaceJdbcService.updatePlaceSettings(user, store.withPolygon(List.of(
                 new GeoPoint(53.5490, 9.9985),
                 new GeoPoint(53.5490, 10.0015),
                 new GeoPoint(53.5510, 10.0015),

@@ -241,8 +241,13 @@ public class UserService {
         this.userSettingsJdbcService.deleteFor(user);
         this.geocodingResponseJdbcService.deleteAllForUser(user);
         this.processedVisitJdbcService.deleteAllForUser(user);
+        this.tripJdbcService.deleteAllForUser(user);
         this.significantPlaceJdbcService.deleteForUser(user);
         this.significantPlaceOverrideJdbcService.deleteForUser(user);
+        this.jdbcTemplate.update("DELETE FROM timeline_overrides WHERE user_id = ?", user.getId());
+        this.jdbcTemplate.update("DELETE FROM location_metadata WHERE user_id = ?", user.getId());
+        this.jdbcTemplate.update("DELETE FROM reitti_integrations WHERE user_id = ?", user.getId());
+        this.jdbcTemplate.update("DELETE FROM magic_link_tokens WHERE user_id = ?", user.getId());
         this.rawLocationPointJdbcService.deleteAllForUser(user);
         this.sourceLocationPointJdbcService.deleteAllForUser(user);
         this.apiTokenJdbcService.deleteForUser(user);

@@ -186,4 +186,28 @@ class DefaultGeocodeServiceManagerTest {
         assertThat(result.get().label()).isEqualTo("Brandenburger Tor");
         assertThat(result.get().city()).isEqualTo("Berlin");
     }
+
+    @Test
+    void addsHistoryParameterForPaikka() {
+        DefaultGeocodeServiceManager manager = new DefaultGeocodeServiceManager(
+                geocodeServiceJdbcService,
+                geocodingResponseJdbcService,
+                nominatimRateLimiter,
+                restTemplate,
+                new ObjectMapper(),
+                List.of(new PaikkaResultHandler()),
+                i18nService,
+                3
+        );
+        GeocodeService service = new GeocodeService(9L, "Paikka", "http://paikka.test",
+                true, 0, null, null, GeocoderType.PAIKKA, Map.of(), 1, 1L);
+        when(geocodeServiceJdbcService.findByEnabledTrueOrderByPriority()).thenReturn(List.of(service));
+        when(restTemplate.exchange(contains("history=merged"), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("{\"results\": [{\"display_name\": \"Found\"}]}"));
+
+        manager.reverseGeocode(SignificantPlace.create(52.53, 13.385), true);
+
+        verify(restTemplate).exchange(contains("http://paikka.test/api/v1/reverse?lat=52.53&lon=13.385&history=merged"),
+                eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
+    }
 }

@@ -5,6 +5,7 @@ import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.*;
 import com.dedicatedcode.reitti.service.JobContext;
+import com.dedicatedcode.reitti.service.PlaceHistoryService;
 import com.dedicatedcode.reitti.service.UserNotificationService;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -28,6 +29,7 @@ public class ReverseGeocodingListener implements Job {
     private final PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService;
     private final GeocodeServiceManager geocodeServiceManager;
     private final SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
+    private final PlaceHistoryService placeHistoryService;
     private final UserNotificationService userNotificationService;
     private final UserJdbcService userJdbcService;
     private final JobMetadataRepository jobMetadataRepository;
@@ -36,12 +38,14 @@ public class ReverseGeocodingListener implements Job {
     public ReverseGeocodingListener(SignificantPlaceJdbcService significantPlaceJdbcService,
                                     PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService,
                                     GeocodeServiceManager geocodeServiceManager, SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
+                                    PlaceHistoryService placeHistoryService,
                                     UserNotificationService userNotificationService, UserJdbcService userJdbcService,
                                     JobMetadataRepository jobMetadataRepository) {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
         this.previewSignificantPlaceJdbcService = previewSignificantPlaceJdbcService;
         this.geocodeServiceManager = geocodeServiceManager;
         this.significantPlaceOverrideJdbcService = significantPlaceOverrideJdbcService;
+        this.placeHistoryService = placeHistoryService;
         this.userNotificationService = userNotificationService;
         this.userJdbcService = userJdbcService;
         this.jobMetadataRepository = jobMetadataRepository;
@@ -76,39 +80,40 @@ public class ReverseGeocodingListener implements Job {
 
             if (resultOpt.isPresent()) {
                 GeocodeResult result = resultOpt.get();
-                String label = result.label();
-                String street = result.street();
-                String houseNumber = result.houseNumber();
-                String postcode = result.postcode();
-                String city = result.city();
-                SignificantPlace.PlaceType placeType = result.placeType();
-                String countryCode = result.countryCode();
 
-                String address = String.format("%s %s, %s %s", street, houseNumber, postcode, city);
-                if (!label.isEmpty()) {
-                    place = place.withName(label).withAddress(address);
+                if (previewId == null) {
+                    this.placeHistoryService.replaceOsmHistory(place.getId(), result);
+                    place = this.placeHistoryService.withHistoryState(place, result);
                 } else {
-                    place = place.withName(street).withAddress(address);
+                    place = place.withName(result.label())
+                            .withAddress(this.placeHistoryService.formattedAddress(result))
+                            .withCity(result.city())
+                            .withCountryCode(result.countryCode());
                 }
-                place = place
-                        .withType(placeType)
-                        .withCity(city)
-                        .withCountryCode(countryCode);
+
+                place = place.withType(result.placeType()).withGeocoded(true);
 
                 Optional<PlaceInformationOverride> override = this.significantPlaceOverrideJdbcService.findByUserAndPoint(user, place);
                 if (override.isPresent()) {
                     logger.info("Found override for place ID: {} with name: {}, type: {}, timezone: {}", place.getId(), override.get().name(), override.get().category(), override.get().timezone());
-                    place = place.withName(override.get().name()).withType(override.get().category()).withTimezone(override.get().timezone());
+                    place = place.withType(override.get().category()).withTimezone(override.get().timezone());
+                    this.significantPlaceOverrideJdbcService.attachToPlace(user, place);
                 }
                 if (previewId == null) {
-                    significantPlaceJdbcService.update(user, place.withGeocoded(true));
+                    place = significantPlaceJdbcService.updatePlaceSettings(user, place.withGeocoded(true));
+                    if (override.isPresent() && override.get().name() != null && !override.get().name().isBlank()) {
+                        this.placeHistoryService.materializeCurrent(user, place, override.get().name(),
+                                override.get().category(), override.get().address(), override.get().city(),
+                                override.get().countryCode());
+                        place = significantPlaceJdbcService.findById(place.getId()).orElse(place);
+                    }
                     userNotificationService.placeUpdate(user, place, null);
                 } else {
                     previewSignificantPlaceJdbcService.update(place.withGeocoded(true));
                     userNotificationService.placeUpdate(user, place, previewId);
 
                 }
-                logger.info("Updated place ID: {} with geocoding data: {}", place.getId(), label);
+                logger.info("Updated place ID: {} with geocoding data: {}", place.getId(), result.label());
             } else {
                 logger.warn("No geocoding results found for place ID: {}", place.getId());
             }

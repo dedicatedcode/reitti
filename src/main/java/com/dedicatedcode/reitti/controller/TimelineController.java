@@ -10,6 +10,7 @@ import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.model.security.UserSettings;
 import com.dedicatedcode.reitti.repository.*;
 import com.dedicatedcode.reitti.service.AvatarService;
+import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import com.dedicatedcode.reitti.service.SuppressedVisitService;
 import com.dedicatedcode.reitti.service.TimeUtil;
 import com.dedicatedcode.reitti.service.TimelineService;
@@ -52,6 +53,7 @@ public class TimelineController {
     private final ProcessedVisitJdbcService processedVisitJdbcService;
     private final SuppressedVisitService suppressedVisitService;
     private final TimelineOverviewStatisticsService timelineOverviewStatisticsService;
+    private final PlaceNameResolver placeNameResolver;
     private final boolean h3Enabled;
 
     @Autowired
@@ -67,6 +69,7 @@ public class TimelineController {
                               ProcessedVisitJdbcService processedVisitJdbcService,
                               SuppressedVisitService suppressedVisitService,
                               TimelineOverviewStatisticsService timelineOverviewStatisticsService,
+                              PlaceNameResolver placeNameResolver,
                               @Value("${reitti.h3.enabled:false}") boolean h3Enabled) {
         this.userJdbcService = userJdbcService;
         this.avatarService = avatarService;
@@ -80,6 +83,7 @@ public class TimelineController {
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.suppressedVisitService = suppressedVisitService;
         this.timelineOverviewStatisticsService = timelineOverviewStatisticsService;
+        this.placeNameResolver = placeNameResolver;
         this.h3Enabled = h3Enabled;
     }
 
@@ -279,11 +283,13 @@ public class TimelineController {
     @GetMapping("/visits/{id}/delete-dialog")
     public String getVisitDeleteDialog(@PathVariable Long id,
                                        @RequestParam(required = false, defaultValue = "UTC") ZoneId timezone,
+                                       @RequestParam(required = false) String nameAt,
                                        @AuthenticationPrincipal User user, Model model) {
         ProcessedVisit visit = processedVisitJdbcService.findByUserAndId(user, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("visitId", id);
-        model.addAttribute("placeName", visit.getPlace().getName());
+        model.addAttribute("placeName", placeNameResolver.displayName(visit.getPlace(),
+                                                                      TimeUtil.endOfDay(nameAt, timezone, visit.getStartTime())));
         model.addAttribute("visitStartTime", TimeUtil.adjustInstant(visit.getStartTime(), timezone));
         model.addAttribute("visitEndTime", TimeUtil.adjustInstant(visit.getEndTime(), timezone));
         return "fragments/visit-delete :: visit-delete-dialog";

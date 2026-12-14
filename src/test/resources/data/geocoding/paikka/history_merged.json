@@ -1,0 +1,461 @@
+{
+  "metadata": {
+    "importTimestamp": "2026-11-30T14:00:42.211604263Z",
+    "historyEnabled": true,
+    "paikkaVersion": "1.1.7",
+    "geometryFormat": "compact-polygon-v1",
+    "dataVersion": "20261130-140042",
+    "files": [
+      "berlin-paikka-history.osh.pbf"
+    ],
+    "historySchemaVersion": 1,
+    "gridLevel": 12
+  },
+  "query": {
+    "limit": 5,
+    "lon": 13.385,
+    "history": "merged",
+    "lang": "en",
+    "lat": 52.53
+  },
+  "count": 1,
+  "results": [
+    {
+      "id": 1731268880,
+      "osm_type": "node",
+      "lat": 52.53028,
+      "lon": 13.385162,
+      "type": "amenity",
+      "subtype": "bar",
+      "distance_km": 0.03,
+      "names": {
+        "default": "Kunstfabrik Schlot"
+      },
+      "display_name": "Kunstfabrik Schlot",
+      "address": {
+        "country": "DE",
+        "city": "Berlin",
+        "street": "Invalidenstra\u00dfe",
+        "postcode": "10115",
+        "house_number": "117"
+      },
+      "hierarchy": [
+        {
+          "level": 4,
+          "type": "administrative",
+          "name": "Berlin",
+          "osm_id": 62422,
+          "country_code": "",
+          "geometry_url": "http://localhost:8099/api/v1/geometry/latest/62422"
+        },
+        {
+          "level": 4,
+          "type": "administrative",
+          "name": "Brandenburg",
+          "osm_id": 62504,
+          "country_code": "",
+          "geometry_url": "http://localhost:8099/api/v1/geometry/latest/62504"
+        },
+        {
+          "level": 9,
+          "type": "administrative",
+          "name": "Mitte",
+          "osm_id": 16347,
+          "country_code": "",
+          "geometry_url": "http://localhost:8099/api/v1/geometry/latest/16347"
+        },
+        {
+          "level": 10,
+          "type": "administrative",
+          "name": "Mitte",
+          "osm_id": 16566,
+          "country_code": "",
+          "geometry_url": "http://localhost:8099/api/v1/geometry/latest/16566"
+        }
+      ],
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              13.3859152,
+              52.5306223
+            ],
+            [
+              13.3856174,
+              52.5304993
+            ],
+            [
+              13.3856215,
+              52.5304954
+            ],
+            [
+              13.3855831,
+              52.5304806
+            ],
+            [
+              13.3855127,
+              52.5305457
+            ],
+            [
+              13.385503,
+              52.5305547
+            ],
+            [
+              13.3854826,
+              52.5305736
+            ],
+            [
+              13.3853388,
+              52.5305318
+            ],
+            [
+              13.3852151,
+              52.5304958
+            ],
+            [
+              13.3852677,
+              52.5304485
+            ],
+            [
+              13.3851597,
+              52.5304038
+            ],
+            [
+              13.3851626,
+              52.5304012
+            ],
+            [
+              13.3848935,
+              52.5302889
+            ],
+            [
+              13.3851455,
+              52.5300639
+            ],
+            [
+              13.3851394,
+              52.5300615
+            ],
+            [
+              13.3851374,
+              52.5300603
+            ],
+            [
+              13.3851363,
+              52.5300586
+            ],
+            [
+              13.3851363,
+              52.5300569
+            ],
+            [
+              13.3851374,
+              52.5300553
+            ],
+            [
+              13.3851457,
+              52.5300478
+            ],
+            [
+              13.3851477,
+              52.5300466
+            ],
+            [
+              13.3851504,
+              52.5300459
+            ],
+            [
+              13.3851532,
+              52.530046
+            ],
+            [
+              13.3851559,
+              52.5300466
+            ],
+            [
+              13.385162,
+              52.5300492
+            ],
+            [
+              13.3852152,
+              52.5300017
+            ],
+            [
+              13.3853576,
+              52.5300615
+            ],
+            [
+              13.3854123,
+              52.5300845
+            ],
+            [
+              13.385393,
+              52.5301017
+            ],
+            [
+              13.3853831,
+              52.5301106
+            ],
+            [
+              13.3852793,
+              52.5302032
+            ],
+            [
+              13.3853617,
+              52.530237
+            ],
+            [
+              13.3853275,
+              52.5302674
+            ],
+            [
+              13.3852943,
+              52.5302969
+            ],
+            [
+              13.3855025,
+              52.5303832
+            ],
+            [
+              13.3855747,
+              52.5304131
+            ],
+            [
+              13.3856018,
+              52.5303882
+            ],
+            [
+              13.3856538,
+              52.5304097
+            ],
+            [
+              13.3856726,
+              52.5303928
+            ],
+            [
+              13.3857158,
+              52.5304105
+            ],
+            [
+              13.3857191,
+              52.5304074
+            ],
+            [
+              13.385726,
+              52.5304103
+            ],
+            [
+              13.3861422,
+              52.5305825
+            ],
+            [
+              13.386139,
+              52.5305855
+            ],
+            [
+              13.386181,
+              52.5306025
+            ],
+            [
+              13.3861795,
+              52.5306037
+            ],
+            [
+              13.3860364,
+              52.5307291
+            ],
+            [
+              13.3858687,
+              52.530681
+            ],
+            [
+              13.3858615,
+              52.530679
+            ],
+            [
+              13.3858549,
+              52.530677
+            ],
+            [
+              13.3859152,
+              52.5306223
+            ]
+          ]
+        ]
+      },
+      "valid_from": "2025-03-18T09:00:30Z",
+      "active": true,
+      "history": [
+        {
+          "valid_from": "2012-04-25T23:46:46Z",
+          "valid_to": "2012-04-26T00:04:48Z",
+          "version": 1,
+          "type": "amenity",
+          "subtype": "nightclub",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Sclot"
+          },
+          "address": {
+            "city": "Berlin",
+            "street": "Schlegelstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2012-04-26T00:04:48Z",
+          "valid_to": "2012-05-03T07:18:50Z",
+          "version": 2,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Sclot"
+          },
+          "address": {
+            "city": "Berlin",
+            "street": "Schlegelstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2012-05-03T07:18:50Z",
+          "valid_to": "2012-11-26T16:53:45Z",
+          "version": 3,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Schlot"
+          },
+          "address": {
+            "city": "Berlin",
+            "street": "Schlegelstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2012-11-26T16:53:45Z",
+          "valid_to": "2013-01-16T13:18:12Z",
+          "version": 4,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Schlot"
+          },
+          "address": {
+            "street": "Schlegelstra\u00dfe",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2013-01-16T13:18:12Z",
+          "valid_to": "2015-12-20T06:34:29Z",
+          "version": 5,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Schlot"
+          },
+          "address": {
+            "country": "DE",
+            "city": "Berlin",
+            "street": "Schlegelstra\u00dfe",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2015-12-20T06:34:29Z",
+          "valid_to": "2023-06-04T12:19:13Z",
+          "version": 6,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Schlot"
+          },
+          "address": {
+            "country": "DE",
+            "city": "Berlin",
+            "street": "Schlegelstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "26"
+          }
+        },
+        {
+          "valid_from": "2023-06-04T12:19:13Z",
+          "valid_to": "2025-03-07T10:44:40Z",
+          "version": 8,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Jazz Club Schlot"
+          },
+          "address": {
+            "country": "DE",
+            "city": "Berlin",
+            "street": "Invalidenstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "117"
+          }
+        },
+        {
+          "valid_from": "2025-03-07T10:44:40Z",
+          "valid_to": "2025-03-18T09:00:30Z",
+          "version": 10,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.530125,
+          "lon": 13.38528,
+          "names": {
+            "default": "Kunstfabrik Schlot"
+          },
+          "address": {
+            "country": "DE",
+            "city": "Berlin",
+            "street": "Invalidenstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "117"
+          }
+        },
+        {
+          "valid_from": "2025-03-18T09:00:30Z",
+          "valid_to": null,
+          "version": 11,
+          "type": "amenity",
+          "subtype": "bar",
+          "lat": 52.53028,
+          "lon": 13.385162,
+          "names": {
+            "default": "Kunstfabrik Schlot"
+          },
+          "address": {
+            "country": "DE",
+            "city": "Berlin",
+            "street": "Invalidenstra\u00dfe",
+            "postcode": "10115",
+            "house_number": "117"
+          }
+        }
+      ],
+      "history_truncated": false
+    }
+  ],
+  "dataSources": {
+    "OpenStreetMap": "https://openstreetmap.org/copyright"
+  }
+}

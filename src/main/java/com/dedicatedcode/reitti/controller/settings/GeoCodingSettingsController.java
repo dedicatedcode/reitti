@@ -102,11 +102,12 @@ public class GeoCodingSettingsController {
                                     @RequestParam(required = false) String lang,
                                     @RequestParam(required = false) Integer limit,
                                     @RequestParam(required = false) Double radius,
+                                    @RequestParam(defaultValue = "false") boolean history,
                                     Model model) {
         double testLat = 48.8584;
         double testLng = 2.2945;
         try {
-            GeocodeService tmpService = verifySelection(type, url, apiKey, lang, limit, radius);
+            GeocodeService tmpService = verifySelection(type, url, apiKey, lang, limit, radius, history);
             Map<String, Object> result = geocodeServiceManager.test(tmpService, testLat, testLng);
             model.addAttribute("testResult", result);
 
@@ -116,7 +117,7 @@ public class GeoCodingSettingsController {
         return "settings/fragments/geocoding :: test-result-display";
     }
 
-    private GeocodeService verifySelection(GeocoderType type, String url, String apiKey, String lang, Integer limit, Double radius) {
+    private GeocodeService verifySelection(GeocoderType type, String url, String apiKey, String lang, Integer limit, Double radius, boolean history) {
         if (type != GEO_APIFY && (url == null || url.isEmpty())) {
             throw new IllegalArgumentException("Url must not be empty");
         }
@@ -139,6 +140,9 @@ public class GeoCodingSettingsController {
         if (apiKey != null && !apiKey.isEmpty()) {
             params.put("apiKey", apiKey);
         }
+        if (type == GeocoderType.PAIKKA) {
+            params.put("history", String.valueOf(history));
+        }
         if (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);
         }
@@ -154,6 +158,7 @@ public class GeoCodingSettingsController {
                                      @RequestParam(required = false, name = "lang") String language,
                                      @RequestParam(required = false) Integer limit,
                                      @RequestParam(required = false) Double radius,
+                                     @RequestParam(defaultValue = "false") boolean history,
                                      @RequestParam int priority,
                                      Model model) {
         try {
@@ -169,6 +174,9 @@ public class GeoCodingSettingsController {
             }
             if (apiKey != null && !apiKey.isEmpty()) {
                 params.put("apiKey", apiKey);
+            }
+            if (type == GeocoderType.PAIKKA) {
+                params.put("history", String.valueOf(history));
             }
             if (type == GEO_APIFY) {
                 url = "https://api.geoapify.com";
