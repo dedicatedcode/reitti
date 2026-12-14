@@ -69,6 +69,7 @@ public class PlacesSettingsController {
     private final StatisticsDataVersionService statisticsDataVersionService;
     private final PlaceHistoryJdbcService placeHistoryJdbcService;
     private final PlaceHistoryService placeHistoryService;
+    private final PlaceNameResolver placeNameResolver;
 
     public PlacesSettingsController(PlaceService placeService,
                                     SignificantPlaceJdbcService placeJdbcService,
@@ -88,7 +89,8 @@ public class PlacesSettingsController {
                                     NoVisitZoneService noVisitZoneService,
                                     StatisticsDataVersionService statisticsDataVersionService,
                                     PlaceHistoryJdbcService placeHistoryJdbcService,
-                                    PlaceHistoryService placeHistoryService) {
+                                    PlaceHistoryService placeHistoryService,
+                                    PlaceNameResolver placeNameResolver) {
         this.placeService = placeService;
         this.placeJdbcService = placeJdbcService;
         this.significantPlaceOverrideJdbcService = significantPlaceOverrideJdbcService;
@@ -109,6 +111,7 @@ public class PlacesSettingsController {
         this.statisticsDataVersionService = statisticsDataVersionService;
         this.placeHistoryJdbcService = placeHistoryJdbcService;
         this.placeHistoryService = placeHistoryService;
+        this.placeNameResolver = placeNameResolver;
     }
 
     @GetMapping
@@ -164,7 +167,7 @@ public class PlacesSettingsController {
 
         SignificantPlace place = placeJdbcService.findById(placeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        model.addAttribute("place", convertToPlaceInfo(place));
+        model.addAttribute("place", resolvePlaceInfo(place));
         model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
         model.addAttribute("availableCountries", AvailableCountry.values());
         model.addAttribute("returnUrl", returnUrl);
@@ -635,7 +638,7 @@ public class PlacesSettingsController {
         try {
             SignificantPlace place = placeJdbcService.findById(placeId).orElseThrow();
 
-            PlaceInfo placeInfo = convertToPlaceInfo(place);
+            PlaceInfo placeInfo = resolvePlaceInfo(place);
 
             model.addAttribute("place", placeInfo);
             model.addAttribute("placeTypes", SignificantPlace.PlaceType.values());
@@ -861,6 +864,20 @@ public class PlacesSettingsController {
                 place.getLatitudeCentroid(),
                 place.getLongitudeCentroid(),
                 place.getType(),
+                place.getPolygon()
+        );
+    }
+
+    private PlaceInfo resolvePlaceInfo(SignificantPlace place) {
+        return new PlaceInfo(
+                place.getId(),
+                placeNameResolver.displayName(place, Instant.now()),
+                placeNameResolver.displayAddress(place, Instant.now()),
+                placeNameResolver.displayCity(place, Instant.now()),
+                placeNameResolver.displayCountryCode(place, Instant.now()),
+                place.getLatitudeCentroid(),
+                place.getLongitudeCentroid(),
+                placeNameResolver.displayType(place, Instant.now()),
                 place.getPolygon()
         );
     }

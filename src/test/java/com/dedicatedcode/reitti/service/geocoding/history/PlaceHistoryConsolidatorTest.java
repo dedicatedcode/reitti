@@ -48,14 +48,17 @@ class PlaceHistoryConsolidatorTest {
     }
 
     @Test
-    void keepsEntriesWithADifferentCity() {
+    void mergesEntriesThatOnlyDifferInCity() {
         List<PlaceHistoryEntry> consolidated = PlaceHistoryConsolidator.consolidate(List.of(
                 PlaceHistoryEntry.of(null, at("2012-01-01T00:00:00Z"), at("2013-01-01T00:00:00Z"),
                         "A", "Street 1", "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, null),
                 PlaceHistoryEntry.of(null, at("2013-01-01T00:00:00Z"), at("2014-01-01T00:00:00Z"),
                         "A", "Street 1", "Potsdam", "DE", null, PlaceHistoryEntry.Source.OSM, null)));
 
-        assertThat(consolidated).hasSize(2);
+        assertThat(consolidated).hasSize(1);
+        assertThat(consolidated.getFirst().validFrom()).isEqualTo(at("2012-01-01T00:00:00Z"));
+        assertThat(consolidated.getFirst().validTo()).isEqualTo(at("2014-01-01T00:00:00Z"));
+        assertThat(consolidated.getFirst().city()).isEqualTo("Potsdam");
     }
 
     @Test
