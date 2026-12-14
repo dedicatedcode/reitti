@@ -60,7 +60,7 @@ class PlacesHistoryIntegrationTest {
                 .andExpect(content().string(containsString("2012-01-01")))
                 .andExpect(content().string(containsString("2014-01-01")))
                 .andExpect(content().string(containsString("custom")))
-                .andExpect(content().string(containsString("Name history")))
+                .andExpect(content().string(containsString("History")))
                 .andExpect(content().string(containsString("name=\"countryCode\"")));
     }
 

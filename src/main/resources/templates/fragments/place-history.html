@@ -2,8 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.toLanguageTag()}">
 <div th:fragment="history-list">
     <div class="sidebar-header">
-        <h1 class="sidebar-title" th:text="#{places.history.title}">Name history</h1>
-        <p class="sidebar-subtitle" th:text="#{places.history.subtitle}">Every name this place had over time.</p>
+        <h1 class="sidebar-title" th:text="#{places.history.title}">History</h1>
+        <p class="sidebar-subtitle" th:text="#{places.history.subtitle}">Every version of this place over time.</p>
         <button type="button" class="drawer-close history-close" aria-label="Close" onclick="closeHistoryPanel()">&times;</button>
     </div>
 
@@ -12,7 +12,7 @@
         <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}">Error</div>
 
         <p class="zone-draw-hint" th:if="${historyTruncated}" th:text="#{places.history.truncated}">Older entries are not available.</p>
-        <p class="zones-empty" th:if="${historyEntries.isEmpty()}" th:text="#{places.history.none}">No name history is known for this place.</p>
+        <p class="zones-empty" th:if="${historyEntries.isEmpty()}" th:text="#{places.history.none}">No history is known for this place.</p>
 
         <div class="history-row" th:each="entry : ${historyEntries}" th:attr="data-history-id=${entry.id()}"
              th:classappend="${entry.overridden()} ? 'history-row-overridden'">

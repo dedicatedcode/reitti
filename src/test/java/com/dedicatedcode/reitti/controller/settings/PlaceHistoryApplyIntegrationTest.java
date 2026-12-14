@@ -98,7 +98,7 @@ class PlaceHistoryApplyIntegrationTest {
                         .param("longitude", "13.41765"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("place-edit-root")))
-                .andExpect(content().string(containsString("Name history (3 entries)")));
+                .andExpect(content().string(containsString("History (3 entries)")));
 
         List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
         assertThat(entries).hasSize(3);
