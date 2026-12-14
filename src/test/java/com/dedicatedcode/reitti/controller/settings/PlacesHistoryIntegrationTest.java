@@ -185,6 +185,33 @@ class PlacesHistoryIntegrationTest {
     }
 
     @Test
+    void savingAnUnchangedGeocodedPlaceDoesNotMaterializeACustomEntry() throws Exception {
+        significantPlaceJdbcService.updatePlaceSettings(user,
+                significantPlaceJdbcService.findById(place.getId()).orElseThrow()
+                        .withType(SignificantPlace.PlaceType.CAFE));
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
+                PlaceHistoryEntry.of(place.getId(), Instant.parse("2012-01-01T00:00:00Z"),
+                        Instant.parse("2014-01-01T00:00:00Z"), "Jazz Club Schlot",
+                        "Schlegelstraße 26, 10115 Berlin", "Berlin", "DE", null,
+                        PlaceHistoryEntry.Source.OSM, 5L),
+                new PlaceHistoryEntry(null, place.getId(), Instant.parse("2014-01-01T00:00:00Z"), null,
+                        "Kunstfabrik Schlot", SignificantPlace.PlaceType.CAFE, "Invalidenstraße 117",
+                        "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, 11L, 1L)));
+
+        mockMvc.perform(post("/settings/places/{id}/update", place.getId()).with(csrf()).with(user(user))
+                        .param("name", "Kunstfabrik Schlot")
+                        .param("address", "Invalidenstraße 117")
+                        .param("city", "Berlin")
+                        .param("countryCode", "DE")
+                        .param("polygonData", ""))
+                .andExpect(status().isOk());
+
+        assertThat(placeHistoryJdbcService.findByPlace(place.getId()))
+                .noneMatch(PlaceHistoryEntry::isUserEntry);
+        assertThat(placeHistoryJdbcService.findByPlace(place.getId())).hasSize(2);
+    }
+
+    @Test
     void overriddenPeriodsAreReadOnly() throws Exception {
         placeHistoryJdbcService.insert(PlaceHistoryEntry.of(place.getId(),
                 Instant.parse("2014-01-01T00:00:00Z"), null, "Custom Diner", null, null, null, null,

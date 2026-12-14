@@ -7,7 +7,6 @@ import com.dedicatedcode.reitti.repository.PlaceHistoryJdbcService;
 import com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeServiceManager;
-import com.dedicatedcode.reitti.service.geocoding.history.PlaceHistoryConsolidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -47,7 +46,7 @@ public class PlaceHistoryService {
                     result.label(), result.placeType(), formattedAddress(result), result.city(), result.countryCode(),
                     null, PlaceHistoryEntry.Source.OSM, null, 1L));
         }
-        placeHistoryJdbcService.replaceOsmEntries(placeId, PlaceHistoryConsolidator.consolidate(entries));
+        placeHistoryJdbcService.replaceOsmEntries(placeId, entries);
     }
 
     @Transactional
@@ -156,14 +155,23 @@ public class PlaceHistoryService {
                 .filter(entry -> entry.covers(now))
                 .findFirst()
                 .orElse(null);
+        String newName = valueOr(name, current != null ? current.name() : place.getName());
+        SignificantPlace.PlaceType newType = type != null ? type : (current != null ? current.type() : place.getType());
+        String newAddress = valueOr(address, current != null ? current.address() : place.getAddress());
+        String newCity = valueOr(city, current != null ? current.city() : place.getCity());
+        String newCountryCode = valueOr(countryCode, current != null ? current.countryCode() : place.getCountryCode());
+        if (current != null
+                && Objects.equals(newName, current.name())
+                && Objects.equals(newType, current.type())
+                && Objects.equals(newAddress, current.address())
+                && Objects.equals(newCity, current.city())
+                && Objects.equals(newCountryCode, current.countryCode())) {
+            return;
+        }
         placeHistoryJdbcService.insert(new PlaceHistoryEntry(null, place.getId(),
                 current != null ? current.validFrom() : null,
                 current != null ? current.validTo() : null,
-                valueOr(name, current != null ? current.name() : place.getName()),
-                type != null ? type : (current != null ? current.type() : place.getType()),
-                valueOr(address, current != null ? current.address() : place.getAddress()),
-                valueOr(city, current != null ? current.city() : place.getCity()),
-                valueOr(countryCode, current != null ? current.countryCode() : place.getCountryCode()),
+                newName, newType, newAddress, newCity, newCountryCode,
                 null, PlaceHistoryEntry.Source.USER, null, 1L));
     }
 
