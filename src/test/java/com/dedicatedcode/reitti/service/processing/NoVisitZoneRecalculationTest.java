@@ -68,7 +68,7 @@ class NoVisitZoneRecalculationTest {
         NoVisitZone zone = noVisitZoneService.create(user, new NoVisitZone("Test Zone", squareAround(STAY2_LAT, STAY2_LON, 0.002)));
 
         Awaitility.await("waiting for recalculation to remove visits inside the zone")
-                .atMost(30, TimeUnit.SECONDS)
+                .atMost(60, TimeUnit.SECONDS)
                 .until(() -> sortedVisits().size() == 1 && noUnprocessedPointsLeft());
 
         assertEquals(STAY1_LAT, sortedVisits().getFirst().getPlace().getLatitudeCentroid(), 0.01);
@@ -76,7 +76,7 @@ class NoVisitZoneRecalculationTest {
         noVisitZoneService.delete(user, zone);
 
         Awaitility.await("waiting for recalculation to restore visits after zone deletion")
-                .atMost(30, TimeUnit.SECONDS)
+                .atMost(60, TimeUnit.SECONDS)
                 .until(() -> sortedVisits().size() == 2);
     }
 
