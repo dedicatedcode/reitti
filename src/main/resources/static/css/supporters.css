@@ -55,6 +55,30 @@
     box-shadow: 0 0 0 4px var(--color-highlight-transparent, rgba(245, 222, 179, 0.16)), 0 4px 18px rgba(0, 0, 0, 0.65);
 }
 
+#contributor-orbit-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+}
+
+#contributor-orbit-layer .avatar-marker {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: auto;
+    will-change: transform, opacity;
+    width: 40px;
+    height: 40px;
+    border-width: 2px;
+    border-style: dashed;
+    box-shadow: 0 0 0 4px rgba(143, 163, 179, 0.22), 0 4px 18px rgba(0, 0, 0, 0.65);
+}
+
+#contributor-orbit-layer .avatar-marker.selected {
+    box-shadow: 0 0 0 7px rgba(143, 163, 179, 0.4), 0 0 26px rgba(143, 163, 179, 0.6);
+}
+
 #orbit-layer .avatar-marker .avatar-marker-initials {
     font-size: 13px;
 }
@@ -273,10 +297,19 @@
     box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.4), 0 2px 12px rgba(232, 163, 61, 0.25);
 }
 
+.avatar-marker.tier-contributor {
+    border-color: var(--tier-contributor, #8fa3b3);
+    box-shadow: 0 0 0 3px rgba(143, 163, 179, 0.32), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
 #orbit-layer .avatar-marker.tier-waypoint,
 #orbit-layer .avatar-marker.tier-cartographer,
-#orbit-layer .avatar-marker.tier-atlas {
-    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.4), 0 4px 18px rgba(0, 0, 0, 0.65), 0 0 0 7px var(--color-highlight-transparent, rgba(245, 222, 179, 0.16));
+#orbit-layer .avatar-marker.tier-atlas,
+#contributor-orbit-layer .avatar-marker.tier-waypoint,
+#contributor-orbit-layer .avatar-marker.tier-cartographer,
+#contributor-orbit-layer .avatar-marker.tier-atlas,
+#contributor-orbit-layer .avatar-marker.tier-contributor {
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.4), 0 4px 18px rgba(0, 0, 0, 0.65), 0 0 0 7px rgba(143, 163, 179, 0.16);
 }
 
 .supporters-map-marker .avatar-marker.tier-waypoint:hover,
@@ -300,9 +333,27 @@
     text-transform: uppercase;
 }
 
+.supporters-card-tier.tier-contributor {
+    border-color: rgba(143, 163, 179, 0.45);
+    background: rgba(143, 163, 179, 0.12);
+    color: #8fa3b3;
+}
+
 .supporters-card-tier + .supporters-card-since,
 .supporters-card-since + .supporters-card-tier {
     margin-left: 6px;
+}
+
+#orbit-layer,
+#contributor-orbit-layer,
+#orbit-svg {
+    transition: opacity 0.5s ease;
+}
+
+#orbit-layer.is-zoomed,
+#contributor-orbit-layer.is-zoomed,
+#orbit-svg.is-zoomed {
+    opacity: 0;
 }
 
 /* ---------- stats ---------- */
@@ -326,11 +377,45 @@
     font-weight: 500;
 }
 
-.supporters-stats i {
+.supporters-stats > i {
     width: 4px;
     height: 4px;
     border-radius: 50%;
     background: var(--color-highlight-transparent, rgba(245, 222, 179, 0.7));
+}
+
+.supporters-reset {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    left: 20px;
+    bottom: 64px;
+    z-index: 9;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(24, 28, 34, 0.95);
+    color: #f3e1bd;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.supporters-reset:hover {
+    background: rgba(216, 189, 140, 0.28);
+    color: #fff3da;
+}
+
+.supporters-reset i {
+    font-size: 17px;
+    line-height: 1;
+    color: inherit;
+}
+
+.supporters-reset.visible {
+    display: flex;
 }
 
 /* ---------- card ---------- */
@@ -495,6 +580,14 @@
 
     .supporters-stats {
         display: none;
+    }
+
+    .supporters-reset.visible {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        left: auto;
+        z-index: 9;
     }
 
     .supporters-nav {

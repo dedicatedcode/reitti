@@ -37,6 +37,7 @@ class SupportersControllerTest {
                 .andExpect(view().name("settings/supporters"))
                 .andExpect(model().attribute("activeSection", "supporters"))
                 .andExpect(model().attributeExists("supporters"))
-                .andExpect(model().attributeExists("supportersJson"));
+                .andExpect(model().attributeExists("supportersJson"))
+                .andExpect(model().attributeExists("contributorsJson"));
     }
 }

@@ -10,41 +10,56 @@
  */
 (function () {
     const SUPPORTERS = Array.isArray(window.reittiSupporters) ? window.reittiSupporters : [];
-    if (!SUPPORTERS.length) return;
+    const CONTRIBUTORS = Array.isArray(window.reittiContributors) ? window.reittiContributors : [];
+    if (!SUPPORTERS.length && !CONTRIBUTORS.length) return;
 
     document.addEventListener('DOMContentLoaded', () => {
         const mapEl = document.getElementById('supporters-map');
         if (!mapEl || typeof maplibregl === 'undefined') return;
 
-        const SPIN = { enabled: true, degreesPerSecond: 0.6, resumeAfterMs: 2600 };
-        const ORBIT = { radiusFactor: 1.22, tilt: 0.36, speed: 0.07, frontAngle: Math.PI / 2 };
+        const SPIN = { enabled: true, degreesPerSecond: 0.6 };
+        const ORBIT = { radiusFactor: 1.22, tilt: 0.36, speed: 0.07, frontAngle: Math.PI / 2, rotation: 0 };
+        const CONTRIB_ORBIT = { radiusFactor: 1.22, tilt: 0.36, speed: -0.06, frontAngle: Math.PI / 2, rotation: 0.95 };
 
         const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const t = window.t || (k => k);
-        const o = (k, fb) => { const s = t(k); return s.startsWith('??') || s === k ? fb : s; };
 
-        const TIERS = ['waypoint', 'cartographer', 'atlas'];
+        const TIERS = ['waypoint', 'cartographer', 'atlas', 'contributor'];
         const tierSlug = tier => ((tier || '').trim().toLowerCase());
         function tierLabel(person) {
             const slug = tierSlug(person.tier);
             if (!slug) return null;
-            return o('supporters.tier.' + slug, person.tier);
+            return t('supporters.tier.' + slug);
         }
 
         const located = SUPPORTERS.filter(s => Array.isArray(s.location) && s.location.length === 2
             && Number.isFinite(s.location[0]) && Number.isFinite(s.location[1]));
         const orbiting = SUPPORTERS.filter(s => !Array.isArray(s.location) || s.location.length !== 2);
+        const contributors = CONTRIBUTORS;
 
         let records = [];
         let orbitRecords = [];
+        let contribOrbitRecords = [];
         let active = null;
         let activeFromMap = false;
+        let rotationStopped = false;
+        let resetting = false;
+
+        function stopRotation() {
+            if (resetting) return;
+            rotationStopped = true;
+            const resetBtn = document.getElementById('supporters-reset');
+            if (resetBtn && !resetBtn.classList.contains('visible')) resetBtn.classList.add('visible');
+        }
 
         const card = document.getElementById('supporters-card');
         const orbitLayer = document.getElementById('orbit-layer');
+        const contribOrbitLayer = document.getElementById('contributor-orbit-layer');
         const orbitSvg = document.getElementById('orbit-svg');
         const orbitBack = document.getElementById('orbit-back');
         const orbitFront = document.getElementById('orbit-front');
+        const contribOrbitBack = document.getElementById('contributor-orbit-back');
+        const contribOrbitFront = document.getElementById('contributor-orbit-front');
         const maskCircle = document.getElementById('orbit-mask-circle');
 
         /* =====================================================================
@@ -101,8 +116,9 @@
             touchZoomRotate: true
         });
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-        map.on('dragstart', () => { interacting = true; });
-        map.on('dragend', () => { interacting = false; lastInteraction = performance.now(); });
+        ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart', 'boxzoomstart',
+            'touchstart', 'pinchstart'].forEach(ev => map.on(ev, stopRotation));
+        map.on('wheel', () => stopRotation());
 
         function applySatelliteView() {
             try {
@@ -200,7 +216,7 @@
             name.textContent = person.name;
             const where = document.createElement('span');
             where.className = 'supporters-row-where';
-            where.textContent = inOrbit ? '◌ ' + o('supporters.inorbit', 'In orbit') : `${person.city}, ${person.country}`;
+            where.textContent = inOrbit ? '◌ ' + t('supporters.inorbit') : `${person.city}, ${person.country}`;
             meta.appendChild(name);
             meta.appendChild(where);
             r.appendChild(avatarEl(person, { small: true, dashed: inOrbit }));
@@ -220,7 +236,7 @@
            ===================================================================== */
         function buildSupporters() {
             const list = document.getElementById('supporters-list');
-            list.appendChild(groupLabel(o('supporters.onmap', 'On the map'), located.length));
+            list.appendChild(groupLabel(t('supporters.list'), SUPPORTERS.length));
 
             located.forEach(p => {
                 const row = rowEl(p, false);
@@ -240,26 +256,48 @@
                 list.appendChild(row);
             });
 
-            if (orbiting.length) {
-                list.appendChild(groupLabel(o('supporters.orbit', 'In orbit'), orbiting.length));
-                orbiting.forEach((p, i) => {
+            orbiting.forEach((p, i) => {
+                const row = rowEl(p, true);
+                const pin = avatarEl(p, { dashed: true });
+                pin.classList.add('orbit-avatar');
+                orbitLayer.appendChild(pin);
+
+                const rec = {
+                    person: p, row, anchorEl: pin, anchorMode: 'orbit',
+                    inOrbit: true,
+                    baseTheta: (i / orbiting.length) * Math.PI * 2 + 0.4,
+                    x: 0, y: 0, visible: false
+                };
+                orbitRecords.push(rec);
+                records.push(rec);
+
+                pin.addEventListener('click', e => { e.stopPropagation(); openCard(rec, false); });
+                pin.addEventListener('mouseenter', () => { RING.supporter.hover = true; });
+                pin.addEventListener('mouseleave', () => { RING.supporter.hover = false; });
+                row.addEventListener('click', () => openCard(rec, false));
+                list.appendChild(row);
+            });
+
+            if (contributors.length) {
+                list.appendChild(groupLabel(t('supporters.contributors'), contributors.length));
+                contributors.forEach((p, i) => {
                     const row = rowEl(p, true);
                     const pin = avatarEl(p, { dashed: true });
-                    pin.classList.add('orbit-avatar');
-                    orbitLayer.appendChild(pin);
+                    pin.classList.add('orbit-avatar', 'contributor-avatar');
+                    contribOrbitLayer.appendChild(pin);
 
                     const rec = {
-                        person: p, row, anchorEl: pin, anchorMode: 'orbit',
-                        inOrbit: true,
-                        baseTheta: (i / orbiting.length) * Math.PI * 2 + 0.4,
+                        person: p, row, anchorEl: pin, anchorMode: 'contributorOrbit',
+                        inOrbit: true, inContributorOrbit: true,
+                        baseTheta: (i / contributors.length) * Math.PI * 2 + 0.4,
                         x: 0, y: 0, visible: false
                     };
-                    orbitRecords.push(rec);
+                    contribOrbitRecords.push(rec);
                     records.push(rec);
 
                     pin.addEventListener('click', e => { e.stopPropagation(); openCard(rec, false); });
-                    pin.addEventListener('mouseenter', () => { orbitHover = true; });
-                    pin.addEventListener('mouseleave', () => { orbitHover = false; });
+                    pin.addEventListener('mouseenter', () => { RING.contributor.hover = true; });
+                    pin.addEventListener('mouseleave', () => { RING.contributor.hover = false; });
                     row.addEventListener('click', () => openCard(rec, false));
                     list.appendChild(row);
                 });
@@ -267,8 +305,8 @@
 
             document.getElementById('supporters-count').textContent = String(SUPPORTERS.length).padStart(2, '0');
             document.getElementById('st-total').textContent = SUPPORTERS.length;
+            document.getElementById('st-contributors').textContent = contributors.length;
             document.getElementById('st-countries').textContent = new Set(located.map(s => s.country)).size;
-            document.getElementById('st-orbit').textContent = orbiting.length;
         }
 
         /* =====================================================================
@@ -280,88 +318,115 @@
             const limbLng = ((c.lng + 90 + 540) % 360) - 180;
             const lPx = map.project([limbLng, 0]);
             let r = Math.hypot(lPx.x - cPx.x, lPx.y - cPx.y);
-            if (!Number.isFinite(r) || r < 40 || r > Math.max(innerWidth, innerHeight)) {
+            const offScreen = !Number.isFinite(r) || r > Math.max(innerWidth, innerHeight);
+            if (offScreen || r < 40) {
                 r = Math.min(innerWidth, innerHeight) * 0.34;
             }
-            return { cx: cPx.x, cy: cPx.y, r };
+            return { cx: cPx.x, cy: cPx.y, r, offScreen };
         }
 
         const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
-        let orbitAngle = 0;
-        let orbitTarget = null;
-        let orbitHover = false;
         let lastOrbitT = performance.now();
 
+        const RING = {
+            supporter: {
+                cfg: ORBIT, layer: orbitLayer, back: orbitBack, front: orbitFront,
+                records: orbitRecords, angle: 0, target: null, hover: false
+            },
+            contributor: {
+                cfg: CONTRIB_ORBIT, layer: contribOrbitLayer, back: contribOrbitBack, front: contribOrbitFront,
+                records: contribOrbitRecords, angle: 0, target: null, hover: false
+            }
+        };
+
         function lockOrbitTo(rec) {
-            const currentTheta = rec.baseTheta + orbitAngle;
-            orbitTarget = orbitAngle + wrapPi(ORBIT.frontAngle - currentTheta);
+            const ring = RING[rec.inContributorOrbit ? 'contributor' : 'supporter'];
+            const currentTheta = rec.baseTheta + ring.angle;
+            ring.target = ring.angle + wrapPi(ring.cfg.frontAngle - currentTheta);
         }
 
         function focusSupporter(rec) {
-            if (!rec.inOrbit && Array.isArray(rec.person.location)) {
+            const ring = RING[rec.inContributorOrbit ? 'contributor' : 'supporter'];
+            if (rec.inOrbit) {
+                lockOrbitTo(rec);
+            } else if (Array.isArray(rec.person.location)) {
                 try {
                     map.flyTo({ center: rec.person.location, zoom: Math.max(map.getZoom(), 4), duration: 900 });
                 } catch (e) { /* optional */ }
-            } else if (rec.inOrbit) {
-                lockOrbitTo(rec);
             }
         }
 
-        function arcPath(cx, cy, rx, ry, a0, a1) {
+        function arcPath(cx, cy, rx, ry, a0, a1, rotation) {
             const steps = 48;
+            const cosR = Math.cos(rotation), sinR = Math.sin(rotation);
             let d = '';
             for (let i = 0; i <= steps; i++) {
                 const a = a0 + (a1 - a0) * (i / steps);
-                d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rx).toFixed(1) + ' ' +
-                    (cy + Math.sin(a) * ry).toFixed(1);
+                const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+                d += (i ? 'L' : 'M') + (cx + ex * cosR - ey * sinR).toFixed(1) + ' ' +
+                    (cy + ex * sinR + ey * cosR).toFixed(1);
             }
             return d;
         }
 
         function updateOrbit(now) {
-            if (!orbitRecords.length) return;
             const dt = Math.min(0.05, (now - lastOrbitT) / 1000);
             lastOrbitT = now;
 
-            if (orbitTarget !== null) {
-                const d = wrapPi(orbitTarget - orbitAngle);
-                orbitAngle += d * 0.07;
-                if (Math.abs(d) < 0.002) orbitAngle = orbitTarget;
-            } else if (!reduceMotion && !orbitHover) {
-                orbitAngle += ORBIT.speed * dt;
-            }
-
-            const { cx, cy, r } = globeMetrics();
-            const rx = r * ORBIT.radiusFactor;
-            const ry = rx * ORBIT.tilt;
-
+            const { cx, cy, r, offScreen } = globeMetrics();
             if (orbitSvg) {
                 orbitSvg.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
-                orbitBack.setAttribute('d', arcPath(cx, cy, rx, ry, Math.PI, Math.PI * 2));
-                orbitFront.setAttribute('d', arcPath(cx, cy, rx, ry, 0, Math.PI));
+                orbitSvg.classList.toggle('is-zoomed', offScreen);
+            }
+            if (orbitLayer) orbitLayer.classList.toggle('is-zoomed', offScreen);
+            if (contribOrbitLayer) contribOrbitLayer.classList.toggle('is-zoomed', offScreen);
+            if (maskCircle) {
                 maskCircle.setAttribute('cx', cx);
                 maskCircle.setAttribute('cy', cy);
                 maskCircle.setAttribute('r', r * 0.995);
             }
 
-            orbitRecords.forEach(rec => {
-                const theta = rec.baseTheta + orbitAngle;
-                const depth = Math.sin(theta);
-                const x = cx + Math.cos(theta) * rx;
-                const y = cy + depth * ry;
+            Object.values(RING).forEach(ring => {
+                const { cfg, back, front } = ring;
+                if (!ring.records.length) return;
 
-                const insideDisc = ((x - cx) ** 2 + (y - cy) ** 2) < (r * 0.995) ** 2;
-                const occluded = depth < 0 && insideDisc;
-                rec.visible = !occluded;
-                rec.x = x;
-                rec.y = y;
+                if (ring.target !== null) {
+                    const d = wrapPi(ring.target - ring.angle);
+                    ring.angle += d * 0.07;
+                    if (Math.abs(d) < 0.002) ring.angle = ring.target;
+                } else if (!reduceMotion && !ring.hover) {
+                    ring.angle += cfg.speed * dt;
+                }
 
-                const scale = 0.72 + ((depth + 1) / 2) * 0.38;
-                rec.anchorEl.style.transform =
-                    `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
-                rec.anchorEl.style.opacity = occluded ? 0 : (depth < 0 ? 0.6 : 1);
-                rec.anchorEl.style.pointerEvents = occluded ? 'none' : 'auto';
-                rec.anchorEl.style.zIndex = depth > 0 ? '6' : '4';
+                const rx = r * cfg.radiusFactor;
+                const ry = rx * cfg.tilt;
+
+                if (back && front) {
+                    back.setAttribute('d', arcPath(cx, cy, rx, ry, Math.PI, Math.PI * 2, cfg.rotation));
+                    front.setAttribute('d', arcPath(cx, cy, rx, ry, 0, Math.PI, cfg.rotation));
+                }
+
+                const cosR = Math.cos(cfg.rotation), sinR = Math.sin(cfg.rotation);
+                ring.records.forEach(rec => {
+                    const theta = rec.baseTheta + ring.angle;
+                    const depth = Math.sin(theta);
+                    const ex = Math.cos(theta) * rx, ey = depth * ry;
+                    const x = cx + ex * cosR - ey * sinR;
+                    const y = cy + ex * sinR + ey * cosR;
+
+                    const insideDisc = ((x - cx) ** 2 + (y - cy) ** 2) < (r * 0.995) ** 2;
+                    const occluded = depth < 0 && insideDisc;
+                    rec.visible = !occluded;
+                    rec.x = x;
+                    rec.y = y;
+
+                    const scale = 0.72 + ((depth + 1) / 2) * 0.38;
+                    rec.anchorEl.style.transform =
+                        `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+                    rec.anchorEl.style.opacity = occluded ? 0 : (depth < 0 ? 0.6 : 1);
+                    rec.anchorEl.style.pointerEvents = occluded ? 'none' : 'auto';
+                    rec.anchorEl.style.zIndex = depth > 0 ? '6' : '4';
+                });
             });
 
             if (active && active.inOrbit) {
@@ -404,7 +469,9 @@
             const inOrbit = rec.inOrbit;
             const note = p.note
                 ? `<p class="supporters-card-note">“${p.note}”</p>`
-                : (inOrbit ? `<p class="supporters-card-note soft">${o('supporters.noshare', 'Chose not to share a location — supporting from wherever they are.')}</p>` : '');
+                : `<p class="supporters-card-note soft">${rec.inContributorOrbit
+                    ? t('supporters.noshare.contributor')
+                    : t('supporters.noshare.support')}</p>`;
             const links = (p.links || []).map(l =>
                 `<a href="${l.url}" target="_blank" rel="noopener noreferrer">${l.label} ↗</a>`).join('');
 
@@ -416,14 +483,14 @@
                     : `<span class="supporters-card-avatar initials">${p.initials || ''}</span>`}
                     <div>
                         <h2></h2>
-                        <p class="supporters-card-loc">${inOrbit ? o('supporters.inorbit', 'In orbit') : `${p.city} · ${p.country}`}</p>
+                        <p class="supporters-card-loc">${inOrbit ? t('supporters.inorbit') : `${p.city} · ${p.country}`}</p>
                     </div>
                 </div>
-                ${p.since ? `<span class="supporters-card-since">${o('supporters.since', 'Supporter since')} ${p.since}</span>` : ''}
-                ${tierLabel(p) ? `<span class="supporters-card-tier">${tierLabel(p)}</span>` : ''}
+                ${p.since ? `<span class="supporters-card-since">${t('supporters.since')} ${p.since}</span>` : ''}
+                ${tierLabel(p) ? `<span class="supporters-card-tier ${TIERS.includes(tierSlug(p.tier)) ? 'tier-' + tierSlug(p.tier) : ''}">${tierLabel(p)}</span>` : ''}
                 ${note}
                 ${links ? `<div class="supporters-card-links">${links}</div>` : ''}
-                <p class="supporters-card-foot">${o('supporters.thanks', 'Thank you')}, ${p.name.split(' ')[0]}</p>`;
+                <p class="supporters-card-foot">${t('supporters.thanks')}, ${p.name.split(' ')[0]}</p>`;
             card.querySelector('h2').textContent = p.name;
             card.querySelector('.supporters-card-close').addEventListener('click', closeCard);
 
@@ -438,7 +505,8 @@
         function closeCard() {
             active = null;
             activeFromMap = false;
-            orbitTarget = null;
+            RING.supporter.target = null;
+            RING.contributor.target = null;
             card.classList.remove('open');
             card.setAttribute('aria-hidden', 'true');
             records.forEach(x => {
@@ -561,27 +629,16 @@
            7) Gentle auto-rotation — the drag fix
            ===================================================================== */
         let pointerDown = false;
-        let interacting = false;
-        let lastInteraction = performance.now();
         let lastFrame = performance.now();
 
-        window.addEventListener('pointerdown', () => {
-            pointerDown = true;
-            interacting = true;
-            lastInteraction = performance.now();
-        }, { capture: true, passive: true });
+        window.addEventListener('pointerdown', () => { pointerDown = true; stopRotation(); },
+            { capture: true, passive: true });
 
-        window.addEventListener('pointerup', () => {
-            pointerDown = false;
-            interacting = false;
-            lastInteraction = performance.now();
-        }, { capture: true, passive: true });
+        window.addEventListener('pointerup', () => { pointerDown = false; },
+            { capture: true, passive: true });
 
-        window.addEventListener('pointercancel', () => {
-            pointerDown = false;
-            interacting = false;
-            lastInteraction = performance.now();
-        }, { capture: true, passive: true });
+        window.addEventListener('pointercancel', () => { pointerDown = false; },
+            { capture: true, passive: true });
 
         map.on('movestart', () => { if (activeFromMap && !pointerDown) closeCard(); });
 
@@ -593,10 +650,8 @@
 
             updateOrbit(now);
 
-            if (!SPIN.enabled || reduceMotion || document.hidden) return;
-            if (pointerDown || interacting) return;
+            if (!SPIN.enabled || reduceMotion || document.hidden || rotationStopped || resetting) return;
             if (active) return;
-            if (now - lastInteraction < SPIN.resumeAfterMs) return;
 
             const c = map.getCenter();
             let lng = c.lng + SPIN.degreesPerSecond * dt;
@@ -612,9 +667,11 @@
             applySatelliteView();
 
             if (located.length) {
+                resetting = true;
                 const bounds = new maplibregl.LngLatBounds();
                 located.forEach(p => bounds.extend(p.location));
                 map.fitBounds(bounds, { padding: 90, maxZoom: 3, duration: 0 });
+                requestAnimationFrame(() => { resetting = false; });
             }
             buildSupporters();
             requestAnimationFrame(loop);
@@ -623,5 +680,14 @@
         map.on('click', () => closeCard());
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
         addEventListener('resize', () => { if (active) placeCardAt(active.anchorEl); });
+
+        const resetBtn = document.getElementById('supporters-reset');
+        resetBtn.addEventListener('click', () => {
+            resetting = true;
+            rotationStopped = false;
+            resetBtn.classList.remove('visible');
+            map.once('moveend', () => { resetting = false; });
+            map.flyTo({ center: [12, 32], zoom: 3, pitch: 0, bearing: 0, duration: 1500 });
+        });
     });
 })();
