@@ -5,6 +5,7 @@ import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
 import org.springframework.jdbc.core.ArgumentPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +28,14 @@ public class ProcessedVisitJdbcService {
     private final JdbcTemplate jdbcTemplate;
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
     private final ObjectMapper objectMapper;
+    private final int maxRowsPerInsert;
 
-    public ProcessedVisitJdbcService(JdbcTemplate jdbcTemplate, SignificantPlaceJdbcService significantPlaceJdbcService, ObjectMapper objectMapper) {
+    public ProcessedVisitJdbcService(JdbcTemplate jdbcTemplate, SignificantPlaceJdbcService significantPlaceJdbcService, ObjectMapper objectMapper,
+                                     @Value("${reitti.processing.max-rows-per-insert:5000}") int maxRowsPerInsert) {
         this.jdbcTemplate = jdbcTemplate;
         this.significantPlaceJdbcService = significantPlaceJdbcService;
         this.objectMapper = objectMapper;
+        this.maxRowsPerInsert = maxRowsPerInsert;
     }
 
     private final RowMapper<ProcessedVisit> PROCESSED_VISIT_ROW_MAPPER = new RowMapper<>() {
@@ -93,7 +97,7 @@ public class ProcessedVisitJdbcService {
                 "FROM processed_visits pv " +
                 "WHERE pv.user_id = ? AND pv.id = ? ORDER BY pv.start_time";
         List<ProcessedVisit> results = jdbcTemplate.query(sql, PROCESSED_VISIT_ROW_MAPPER, user.getId(), id);
-        return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+        return results.isEmpty() ? Optional.empty() : Optional.of(results.getFirst());
     }
 
     public List<ProcessedVisit> findByUserAndStartTimeBeforeEqualAndEndTimeAfterEqual(User user, Instant endTime, Instant startTime) {
@@ -111,7 +115,7 @@ public class ProcessedVisitJdbcService {
                 "WHERE pv.user_id = ? " +
                 "GROUP BY sp.id, sp.name, sp.latitude_centroid, sp.longitude_centroid " +
                 "ORDER BY SUM(pv.duration_seconds) DESC LIMIT ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new Object[]{
+        return jdbcTemplate.query(sql, (rs, _) -> new Object[]{
                 rs.getString(1),
                 rs.getLong(2),
                 rs.getLong(3),
@@ -127,7 +131,7 @@ public class ProcessedVisitJdbcService {
                 "WHERE pv.user_id = ? AND pv.start_time >= ? AND pv.end_time <= ? " +
                 "GROUP BY sp.id, sp.name, sp.latitude_centroid, sp.longitude_centroid " +
                 "ORDER BY SUM(pv.duration_seconds) DESC LIMIT ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new Object[]{
+        return jdbcTemplate.query(sql, (rs, _) -> new Object[]{
                 rs.getString(1),
                 rs.getLong(2),
                 rs.getLong(3),
@@ -184,7 +188,7 @@ public class ProcessedVisitJdbcService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+        String placeholders = String.join(",", ids.stream().map(_ -> "?").toList());
         String sql = "SELECT pv.* FROM processed_visits pv WHERE pv.id IN (" + placeholders + ") AND pv.user_id = ?";
         List<Object> args = new ArrayList<>(ids);
         args.add(user.getId());
@@ -201,7 +205,7 @@ public class ProcessedVisitJdbcService {
                 .map(ProcessedVisit::getId)
                 .toList();
 
-        String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+        String placeholders = String.join(",", ids.stream().map(_ -> "?").toList());
         String sql = "DELETE FROM processed_visits WHERE id IN (" + placeholders + ")";
 
         jdbcTemplate.update(sql, ids.toArray());
@@ -213,7 +217,14 @@ public class ProcessedVisitJdbcService {
         }
 
         List<ProcessedVisit> result = new ArrayList<>();
+        for (int i = 0; i < visitsToStore.size(); i += maxRowsPerInsert) {
+            List<ProcessedVisit> slice = visitsToStore.subList(i, Math.min(i + maxRowsPerInsert, visitsToStore.size()));
+            result.addAll(bulkInsertSlice(user, slice));
+        }
+        return result;
+    }
 
+    private List<ProcessedVisit> bulkInsertSlice(User user, List<ProcessedVisit> visitsToStore) {
         // 1. Build the multi-row INSERT statement structure
         String valuePlaceholder = "(?, ?, ?, ?, ?, ?::jsonb)";
         String valuesPlaceholders = String.join(", ", Collections.nCopies(visitsToStore.size(), valuePlaceholder));
@@ -232,6 +243,7 @@ public class ProcessedVisitJdbcService {
         }
 
         List<Long> updateCounts = jdbcTemplate.query(sql, new ArgumentPreparedStatementSetter(batchArgs.toArray()), (resultSet, _) -> resultSet.getLong("id"));
+        List<ProcessedVisit> result = new ArrayList<>();
         updateCounts.stream().map(id -> findById(user, id)).filter(Optional::isPresent).map(Optional::get).forEach(result::add);
         return result;
     }
@@ -249,7 +261,7 @@ public class ProcessedVisitJdbcService {
                 .map(SignificantPlace::getId)
                 .toList();
         
-        String placeholders = String.join(",", placeIds.stream().map(id -> "?").toList());
+        String placeholders = String.join(",", placeIds.stream().map(_ -> "?").toList());
         String sql = """
                 SELECT DISTINCT DATE(pv.start_time) AS affected_day
                 FROM processed_visits pv
@@ -265,11 +277,11 @@ public class ProcessedVisitJdbcService {
         params.addAll(placeIds);
         params.addAll(placeIds);
         
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getDate("affected_day").toLocalDate(), params.toArray());
+        return jdbcTemplate.query(sql, (rs, _) -> rs.getDate("affected_day").toLocalDate(), params.toArray());
     }
 
     public void deleteFor(User user, List<SignificantPlace> placesToRemove) {
-        Long[] idList = placesToRemove.stream().map(SignificantPlace::getId).toList().toArray(Long[]::new);
+        Long[] idList = placesToRemove.stream().map(SignificantPlace::getId).toArray(Long[]::new);
         this.jdbcTemplate.update("DELETE FROM processed_visits WHERE user_id = ? AND place_id = ANY(?)", user.getId(), idList);
     }
 }

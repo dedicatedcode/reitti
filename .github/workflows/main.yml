@@ -9,6 +9,7 @@ on:
 
 permissions:
   packages: write
+  contents: write
 
 jobs:
   build-and-publish-develop:
@@ -17,16 +18,27 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - name: Generate supporters list
+        run: |
+          chmod +x scripts/generate-supporters.sh
+          ./scripts/generate-supporters.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit supporters list if changed
+        run: |
+          if git diff --quiet -- SUPPORTERS.md src/main/resources/supporters.json; then
+            echo "Supporters list unchanged; nothing to commit"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add SUPPORTERS.md src/main/resources/supporters.json
+            git commit -m "Update supporters list from GitHub"
+            git push origin "${{ github.ref_name }}"
+          fi
       - name: Set up Maven
         uses: ./.github/actions/setup-maven
         with:
           seed: 'false'
-      - name: Generate acknowledgments data
-        run: |
-          chmod +x scripts/generate-acknowledgments.sh
-          ./scripts/generate-acknowledgments.sh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build
         run: mvn verify -DskipTests
       - name: Login to Docker Hub

@@ -3,6 +3,7 @@ package com.dedicatedcode.reitti.repository;
 import com.dedicatedcode.reitti.model.geo.ProcessedVisit;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.ArgumentPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -23,11 +24,14 @@ public class PreviewProcessedVisitJdbcService {
 
     private final JdbcTemplate jdbcTemplate;
     private final PreviewSignificantPlaceJdbcService significantPlaceJdbcService;
+    private final int maxRowsPerInsert;
 
     public PreviewProcessedVisitJdbcService(JdbcTemplate jdbcTemplate,
-                                            PreviewSignificantPlaceJdbcService significantPlaceJdbcService) {
+                                            PreviewSignificantPlaceJdbcService significantPlaceJdbcService,
+                                            @Value("${reitti.processing.max-rows-per-insert:5000}") int maxRowsPerInsert) {
         this.jdbcTemplate = jdbcTemplate;
         this.significantPlaceJdbcService = significantPlaceJdbcService;
+        this.maxRowsPerInsert = maxRowsPerInsert;
     }
 
     private final RowMapper<ProcessedVisit> PROCESSED_VISIT_ROW_MAPPER = new RowMapper<>() {
@@ -57,14 +61,14 @@ public class PreviewProcessedVisitJdbcService {
                 "FROM preview_processed_visits pv " +
                 "WHERE pv.id = ?";
         List<ProcessedVisit> results = jdbcTemplate.query(sql, PROCESSED_VISIT_ROW_MAPPER, id);
-        return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+        return results.isEmpty() ? Optional.empty() : Optional.of(results.getFirst());
     }
 
     public Map<Long, ProcessedVisit> findByIds(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+        String placeholders = String.join(",", ids.stream().map(_ -> "?").toList());
         String sql = "SELECT pv.* FROM preview_processed_visits pv WHERE pv.id IN (" + placeholders + ")";
         List<ProcessedVisit> list = jdbcTemplate.query(sql, PROCESSED_VISIT_ROW_MAPPER, ids.toArray());
         return list.stream().collect(Collectors.toMap(ProcessedVisit::getId, v -> v));
@@ -109,23 +113,10 @@ public class PreviewProcessedVisitJdbcService {
                 .map(ProcessedVisit::getId)
                 .toList();
 
-        String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+        String placeholders = String.join(",", ids.stream().map(_ -> "?").toList());
         String sql = "DELETE FROM preview_processed_visits WHERE id IN (" + placeholders + ")";
 
         jdbcTemplate.update(sql, ids.toArray());
-    }
-
-    public Optional<ProcessedVisit> findByUserAndStartTimeAndEndTimeAndPlace(User user, String previewId, Instant startTime, Instant endTime, SignificantPlace place) {
-        String sql = "SELECT pv.* " +
-                "FROM preview_processed_visits pv " +
-                "WHERE pv.user_id = ? AND pv.start_time = ? AND pv.end_time = ? AND pv.place_id = ? AND pv.preview_id = ? ORDER BY pv.start_time";
-        List<ProcessedVisit> results = jdbcTemplate.query(sql, PROCESSED_VISIT_ROW_MAPPER,
-                user.getId(),
-                Timestamp.from(startTime),
-                Timestamp.from(endTime),
-                place.getId(),
-                previewId);
-        return Optional.ofNullable(results.isEmpty() ? null : results.getFirst());
     }
 
     public List<ProcessedVisit> bulkInsert(User user, String previewId, List<ProcessedVisit> visitsToStore) {
@@ -133,6 +124,15 @@ public class PreviewProcessedVisitJdbcService {
             return new ArrayList<>();
         }
 
+        List<ProcessedVisit> result = new ArrayList<>();
+        for (int i = 0; i < visitsToStore.size(); i += maxRowsPerInsert) {
+            List<ProcessedVisit> slice = visitsToStore.subList(i, Math.min(i + maxRowsPerInsert, visitsToStore.size()));
+            result.addAll(bulkInsertSlice(user, previewId, slice));
+        }
+        return result;
+    }
+
+    private List<ProcessedVisit> bulkInsertSlice(User user, String previewId, List<ProcessedVisit> visitsToStore) {
         List<ProcessedVisit> result = new ArrayList<>();
 
         // 1. Build the multi-row INSERT statement structure

@@ -14,9 +14,13 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import static com.dedicatedcode.reitti.service.jobs.JobType.VISIT_TRIP_DETECTION;
@@ -93,12 +97,25 @@ public class DataCleanupService implements Job {
         this.rawLocationPointJdbcService.markAllAsUnprocessedForUser(user, affectedDays);
         log.info("clearing processed points for days [{}] completed in {}ms", affectedDays, (System.nanoTime() - start) / 1000000);
 
-        jobScheduler.enqueueTask(processingPipelineTask,
-                                 new ProcessingPipelineTask.TaskData(user.getUsername(), null, null).withParentJobId(parentJobId),
-                                  JobSchedulingService.Metadata.builder().jobType(VISIT_TRIP_DETECTION)
-                                          .user(user)
-                                          .friendlyName("Detect Visits and Trips").build()
-        );
+        TreeMap<YearMonth, List<LocalDate>> months = new TreeMap<>();
+        for (LocalDate day : affectedDays) {
+            months.computeIfAbsent(YearMonth.from(day), _ -> new ArrayList<>()).add(day);
+        }
+
+        for (List<LocalDate> daysOfMonth : months.values()) {
+            YearMonth month = YearMonth.from(daysOfMonth.getFirst());
+            Instant startOfMonth = month.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+            Instant startOfNextMonth = month.plusMonths(1).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+
+            jobScheduler.enqueueTask(processingPipelineTask,
+                                     new ProcessingPipelineTask.TaskData(user.getUsername(), null, null)
+                                             .withParentJobId(parentJobId)
+                                             .withRange(startOfMonth, startOfNextMonth),
+                                     JobSchedulingService.Metadata.builder().jobType(VISIT_TRIP_DETECTION)
+                                             .user(user)
+                                             .friendlyName("Detect Visits and Trips").build()
+            );
+        }
     }
 
     public static class TaskData extends JobContext<TaskData> {

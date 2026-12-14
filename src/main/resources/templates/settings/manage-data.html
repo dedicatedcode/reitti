@@ -34,6 +34,7 @@
                 <div class="settings-card">
                     <h3 th:text="#{data.about.title}">About Data Processing</h3>
                     <p th:text="#{data.about.description}">This section allows you to manually trigger data processing operations. These operations normally run automatically on a schedule, but you can trigger them manually here if needed.</p>
+                    <p><em th:text="#{data.about.user-bound}">These operations apply only to your own data for the account you're signed in as. They do not affect any other users on this server.</em></p>
                     <p><strong th:text="#{data.about.warning}">Warning: Manual processing may take some time depending on the amount of data to process.</strong> </p>
                 </div>
 

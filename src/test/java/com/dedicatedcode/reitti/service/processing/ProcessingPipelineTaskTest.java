@@ -196,6 +196,52 @@ class ProcessingPipelineTaskTest {
         verify(jobMetadataRepository).updateProgress(JOB_ID, 2, 2L, "Done");
     }
 
+    @Test
+    void rangeScopedTaskReadsOnlyUnprocessedPointsWithinTheRange() {
+        Instant start = T0;
+        Instant end = T0.plusSeconds(3600);
+        when(userJdbcService.findByUsername("tester")).thenReturn(Optional.of(user));
+        when(rawLocationPointJdbcService.countUnprocessedByUserInRange(user, start, end)).thenReturn(2L);
+        List<RawLocationPoint> batch = List.of(pt(0), pt(60));
+        when(rawLocationPointJdbcService.findByUserAndProcessedIsFalseOrderByTimestampBetweenWithLimit(user, start, end, 10))
+                .thenReturn(batch)
+                .thenReturn(List.of());
+
+        task.execute(new ProcessingPipelineTask.TaskData("tester", null, null, JOB_ID, null).withRange(start, end));
+
+        verify(rawLocationPointJdbcService, times(2)).findByUserAndProcessedIsFalseOrderByTimestampBetweenWithLimit(user, start, end, 10);
+        verify(rawLocationPointJdbcService).countUnprocessedByUserInRange(user, start, end);
+        // Range-scoped runs must not fall back to the user-wide incremental read
+        verify(rawLocationPointJdbcService, never()).findByUserAndProcessedIsFalseOrderByTimestampWithLimit(any(), anyInt(), anyInt());
+        verify(jobMetadataRepository).updateProgress(JOB_ID, 2, 2L, "Done");
+    }
+
+    @Test
+    void rangeSurvivesTaskDataSerializationRoundTrip() {
+        Instant start = T0.minusSeconds(100);
+        Instant end = T0.plusSeconds(200);
+        ProcessingPipelineTask.TaskData data =
+                new ProcessingPipelineTask.TaskData("tester", null, null).withRange(start, end);
+
+        ProcessingPipelineTask.TaskData parsed = ProcessingPipelineTask.TaskData.fromJson(data.toJson());
+
+        assertEquals(start, parsed.getStart());
+        assertEquals(end, parsed.getEnd());
+    }
+
+    @Test
+    void rangeSurvivesParentJobIdAssignment() {
+        Instant start = T0;
+        Instant end = T0.plusSeconds(60);
+        ProcessingPipelineTask.TaskData data =
+                new ProcessingPipelineTask.TaskData("tester", null, null).withRange(start, end);
+
+        ProcessingPipelineTask.TaskData withParent = data.withParentJobId(UUID.randomUUID());
+
+        assertEquals(start, withParent.getStart());
+        assertEquals(end, withParent.getEnd());
+    }
+
     private void failureTrackerRecordTwice(Instant batchStart) {
         batchFailureTracker.recordFailure(user, batchStart);
         batchFailureTracker.recordFailure(user, batchStart);
