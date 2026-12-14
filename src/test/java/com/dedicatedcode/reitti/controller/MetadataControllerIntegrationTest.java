@@ -47,22 +47,26 @@ class MetadataControllerIntegrationTest {
     @Autowired
     private MetadataOverrideJdbcService overrideJdbcService;
 
+    @Autowired
+    private com.dedicatedcode.reitti.repository.PlaceHistoryJdbcService placeHistoryJdbcService;
+
     private User user;
     private Long tripId;
     private Long visitId;
+    private SignificantPlace place;
 
     @BeforeEach
     void setUp() {
         user = testingService.randomUser();
         authenticate(user);
 
-        SignificantPlace place = testingService.newSignificantPlace(user);
+        this.place = testingService.newSignificantPlace(user);
 
         Instant start = Instant.parse("2025-01-01T10:00:00Z");
         Instant end = Instant.parse("2025-01-01T11:00:00Z");
 
         // Create a visit
-        visitId = createVisit(user, place, start, end);
+        visitId = createVisit(user, this.place, start, end);
 
         // Create a trip referencing that visit as both start and end (simplified)
         tripId = createTrip(user, visitId, visitId, start, end);
@@ -192,5 +196,43 @@ class MetadataControllerIntegrationTest {
         jdbcTemplate.update("INSERT INTO trip_transport_modes (trip_id, offset_seconds, duration_in_seconds, transportation_mode, distance_meters) VALUES (?,?,?,?,?)",
                 tripId, 0L, duration, TransportMode.UNKNOWN.name(), 0.0);
         return tripId;
+    }
+
+    @Test
+    void visitMetadataFormUsesTheNameAtTheGivenInstant() throws Exception {
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
+                com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.of(place.getId(),
+                        Instant.parse("2012-01-01T00:00:00Z"), Instant.parse("2025-01-01T12:00:00Z"),
+                        "Old Name", SignificantPlace.PlaceType.RESTAURANT, null, "Berlin", "de", null,
+                        com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.Source.OSM, null),
+                com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.of(place.getId(),
+                        Instant.parse("2025-01-01T12:00:00Z"), null,
+                        "New Name", SignificantPlace.PlaceType.RESTAURANT, null, "Berlin", "de", null,
+                        com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.Source.OSM, null)));
+
+        mockMvc.perform(get("/metadata/visit/{id}", visitId)
+                        .param("timezone", "UTC")
+                        .param("nameAt", "2025-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("name", "New Name"));
+    }
+
+    @Test
+    void visitDeleteDialogUsesTheNameAtTheGivenInstant() throws Exception {
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), List.of(
+                com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.of(place.getId(),
+                        Instant.parse("2012-01-01T00:00:00Z"), Instant.parse("2025-01-01T12:00:00Z"),
+                        "Old Name", SignificantPlace.PlaceType.RESTAURANT, null, "Berlin", "de", null,
+                        com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.Source.OSM, null),
+                com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.of(place.getId(),
+                        Instant.parse("2025-01-01T12:00:00Z"), null,
+                        "New Name", SignificantPlace.PlaceType.RESTAURANT, null, "Berlin", "de", null,
+                        com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry.Source.OSM, null)));
+
+        mockMvc.perform(get("/timeline/visits/{id}/delete-dialog", visitId)
+                        .param("timezone", "UTC")
+                        .param("nameAt", "2025-01-01"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("placeName", "New Name"));
     }
 }

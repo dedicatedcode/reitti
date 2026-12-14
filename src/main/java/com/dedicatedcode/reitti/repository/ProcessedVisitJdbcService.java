@@ -111,7 +111,7 @@ public class ProcessedVisitJdbcService {
     public List<Object[]> findTopPlacesByStayTimeWithLimit(User user, long limit) {
         String sql = "SELECT sp.name, SUM(pv.duration_seconds), COUNT(pv), sp.latitude_centroid, sp.longitude_centroid " +
                 "FROM processed_visits pv " +
-                "JOIN significant_places sp ON pv.place_id = sp.id " +
+                "JOIN significant_places_current sp ON pv.place_id = sp.id " +
                 "WHERE pv.user_id = ? " +
                 "GROUP BY sp.id, sp.name, sp.latitude_centroid, sp.longitude_centroid " +
                 "ORDER BY SUM(pv.duration_seconds) DESC LIMIT ?";
@@ -127,7 +127,7 @@ public class ProcessedVisitJdbcService {
     public List<Object[]> findTopPlacesByStayTimeWithLimit(User user, Instant startTime, Instant endTime, long limit) {
         String sql = "SELECT sp.name, SUM(pv.duration_seconds), COUNT(pv), sp.latitude_centroid, sp.longitude_centroid " +
                 "FROM processed_visits pv " +
-                "JOIN significant_places sp ON pv.place_id = sp.id " +
+                "JOIN significant_places_current sp ON pv.place_id = sp.id " +
                 "WHERE pv.user_id = ? AND pv.start_time >= ? AND pv.end_time <= ? " +
                 "GROUP BY sp.id, sp.name, sp.latitude_centroid, sp.longitude_centroid " +
                 "ORDER BY SUM(pv.duration_seconds) DESC LIMIT ?";

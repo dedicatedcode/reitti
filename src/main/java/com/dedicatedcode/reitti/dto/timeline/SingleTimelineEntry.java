@@ -19,6 +19,9 @@ public class SingleTimelineEntry implements TimelineEntry {
     private Long resourceId;
     private Type type;
     private SignificantPlace place;
+    private String displayName;
+    private String currentName;
+    private SignificantPlace.PlaceType displayType;
     private String path;
     private Instant startTime;
     private ZoneId startTimezone;
@@ -64,6 +67,30 @@ public class SingleTimelineEntry implements TimelineEntry {
 
     public void setPlace(SignificantPlace place) {
         this.place = place;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
+    public String getCurrentName() {
+        return currentName;
+    }
+
+    public void setCurrentName(String currentName) {
+        this.currentName = currentName;
+    }
+
+    public SignificantPlace.PlaceType getDisplayType() {
+        return displayType;
+    }
+
+    public void setDisplayType(SignificantPlace.PlaceType displayType) {
+        this.displayType = displayType;
     }
 
     public Instant getStartTime() {

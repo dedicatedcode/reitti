@@ -114,7 +114,7 @@
     --box-shadow: 0 8px 25px rgba(245, 222, 179, 0.2);
     --nav-height: 52px;
     --date-picker-height: 110px;
-    --sans-serif-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    --sans-serif-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", "Liberation Sans", "Noto Sans SC", 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 
     --bg: #0e1826;
     --bg-deep: #0a1320;
@@ -1240,6 +1240,29 @@ tr:hover {
 
 .timeline-entry .place-name-container {
     text-shadow: 0px 0px 0px white, 2px 2px 0px #24201c, 1px 1px 0 #171414;
+}
+
+.history-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--color-highlight);
+    color: #1c1a17;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.history-badge-muted {
+    background: transparent;
+    border: 1px solid var(--color-highlight);
+    color: var(--color-highlight);
+    font-weight: 400;
+}
+
+.timeline-entry .place-name-container .place-formerly {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-left: 0.35rem;
 }
 
 .timeline-container .aggregated-entry .timeline-agg-section {

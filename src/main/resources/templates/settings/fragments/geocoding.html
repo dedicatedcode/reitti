@@ -52,6 +52,16 @@
                placeholder="10">
     </div>
 
+    <div class="form-group slide-reveal-container" th:if="${type.name() == 'PAIKKA'}">
+        <input type="checkbox" name="history" id="serviceHistory" value="true"
+               th:checked="${service == null || service.additionalParameters == null || service.additionalParameters['history'] == null || service.additionalParameters['history'] != 'false'}">
+        <label for="serviceHistory" class="slide-reveal">
+            <span class="slide-box"></span>
+            <span class="label-text" th:text="#{geocoding.service.history}">Load Historical Data</span>
+        </label>
+        <p class="form-description" th:text="#{geocoding.service.history.description}">Fetches the historical name timeline of matched places.</p>
+    </div>
+
     <div class="form-group">
         <label for="priority" th:text="#{geocoding.service.priority}">Priority</label>
         <select id="priority" name="priority">

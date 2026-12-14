@@ -9,6 +9,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 public class TimeUtil {
 
@@ -28,6 +29,17 @@ public class TimeUtil {
      */
     public static Instant endOfDay(LocalDate date, ZoneId zoneId, LocalTime dayStartTime) {
         return startOfDay(date.plusDays(1), zoneId, dayStartTime).minusMillis(1);
+    }
+
+    public static Instant endOfDay(String date, ZoneId zoneId, Instant fallback) {
+        if (date == null || date.isBlank()) {
+            return fallback;
+        }
+        try {
+            return LocalDate.parse(date.trim()).atTime(23, 59, 59).atZone(zoneId).toInstant();
+        } catch (DateTimeParseException e) {
+            return fallback;
+        }
     }
 
     /**

@@ -28,7 +28,7 @@ public class StatisticsJdbcService {
         Map<Long, StatisticsData.Place> result = new HashMap<>();
         jdbcTemplate.query("""
                            SELECT id, name, city, country_code, type, latitude_centroid, longitude_centroid, timezone
-                           FROM significant_places WHERE user_id = ?
+                           FROM significant_places_current WHERE user_id = ?
                            """, rs -> {
             String timezone = rs.getString("timezone");
             String type = rs.getString("type");

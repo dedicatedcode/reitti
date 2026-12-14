@@ -9,6 +9,7 @@ import com.dedicatedcode.reitti.repository.SignificantPlaceOverrideJdbcService;
 import com.dedicatedcode.reitti.repository.StatisticsJdbcService;
 import com.dedicatedcode.reitti.repository.UserSettingsJdbcService;
 import com.dedicatedcode.reitti.service.ContextPathHolder;
+import com.dedicatedcode.reitti.service.PlaceHistoryService;
 import com.dedicatedcode.reitti.service.statistics.*;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -35,6 +36,7 @@ public class StatisticsController {
     private final StatisticsJdbcService statisticsJdbcService;
     private final SignificantPlaceJdbcService placeJdbcService;
     private final SignificantPlaceOverrideJdbcService placeOverrideJdbcService;
+    private final PlaceHistoryService placeHistoryService;
     private final UserSettingsJdbcService userSettingsJdbcService;
     private final ContextPathHolder contextPathHolder;
 
@@ -45,6 +47,7 @@ public class StatisticsController {
                                 StatisticsJdbcService statisticsJdbcService,
                                 SignificantPlaceJdbcService placeJdbcService,
                                 SignificantPlaceOverrideJdbcService placeOverrideJdbcService,
+                                PlaceHistoryService placeHistoryService,
                                 UserSettingsJdbcService userSettingsJdbcService,
                                 ContextPathHolder contextPathHolder) {
         this.reportService = reportService;
@@ -54,6 +57,7 @@ public class StatisticsController {
         this.statisticsJdbcService = statisticsJdbcService;
         this.placeJdbcService = placeJdbcService;
         this.placeOverrideJdbcService = placeOverrideJdbcService;
+        this.placeHistoryService = placeHistoryService;
         this.userSettingsJdbcService = userSettingsJdbcService;
         this.contextPathHolder = contextPathHolder;
     }
@@ -142,8 +146,10 @@ public class StatisticsController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         SignificantPlace place = placeJdbcService.findById(placeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        SignificantPlace updated = placeJdbcService.update(user, place.withType(SignificantPlace.PlaceType.HOME));
-        placeOverrideJdbcService.insertOverride(user, updated);
+        SignificantPlace updated = placeJdbcService.updatePlaceSettings(user, place.withType(SignificantPlace.PlaceType.HOME));
+        placeOverrideJdbcService.insertTypeOverride(user, updated);
+        placeHistoryService.materializeCurrent(user, updated, updated.getName(), updated.getType(),
+                updated.getAddress(), updated.getCity(), updated.getCountryCode());
         dataVersionService.bump(user.getId());
         return report(user, period, null, timezone, null, null, model);
     }

@@ -8,6 +8,7 @@ import com.dedicatedcode.reitti.model.geo.ProcessedVisit;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geo.TransportMode;
 import com.dedicatedcode.reitti.model.security.User;
+import com.dedicatedcode.reitti.repository.PlaceHistoryJdbcService;
 import com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,8 @@ class StatisticsReportServiceTest {
     private TestingService testingService;
     @Autowired
     private SignificantPlaceJdbcService placeJdbcService;
+    @Autowired
+    private PlaceHistoryJdbcService placeHistoryJdbcService;
     @Autowired
     private JdbcTemplate jdbcTemplate;
     @Autowired
@@ -133,7 +136,7 @@ class StatisticsReportServiceTest {
 
     @Test
     void markedHomeReplacesInference() {
-        placeJdbcService.update(user, home.withType(SignificantPlace.PlaceType.HOME));
+        placeJdbcService.updatePlaceSettings(user, home.withType(SignificantPlace.PlaceType.HOME));
 
         StatisticsReport report = reportService.buildReport(user, StatisticsPeriod.ofMonth(2025, 9), ZONE, UnitSystem.METRIC, TimeMode.TWENTY_FOUR_HOUR, Locale.ENGLISH);
 
@@ -191,7 +194,7 @@ class StatisticsReportServiceTest {
     @Test
     void laterMarkedHomeDoesNotRewriteThePast() {
         SignificantPlace moltkestrasse = place(53.5511, 9.9937, "Moltkestraße", "Hamburg");
-        placeJdbcService.update(user, moltkestrasse.withType(SignificantPlace.PlaceType.HOME));
+        placeJdbcService.updatePlaceSettings(user, moltkestrasse.withType(SignificantPlace.PlaceType.HOME));
         for (LocalDate date = LocalDate.of(2026, 3, 1); !date.isAfter(LocalDate.of(2026, 5, 31)); date = date.plusDays(1)) {
             visit(moltkestrasse, date, 0, 0, date.plusDays(1), 0, 0);
         }
@@ -277,7 +280,8 @@ class StatisticsReportServiceTest {
 
     private SignificantPlace place(double latitude, double longitude, String name, String city) {
         SignificantPlace place = testingService.newSignificantPlace(user, latitude, longitude, name);
-        return placeJdbcService.update(user, place.withCity(city).withTimezone(ZONE));
+        placeHistoryJdbcService.replaceCurrentOsmValues(place.getId(), place.getName(), place.getAddress(), city, place.getCountryCode());
+        return placeJdbcService.updatePlaceSettings(user, place.withTimezone(ZONE));
     }
 
     private ProcessedVisit visit(SignificantPlace place, LocalDate startDate, int startHour, int startMinute, LocalDate endDate, int endHour, int endMinute) {

@@ -10,6 +10,7 @@ import com.dedicatedcode.reitti.repository.ProcessedVisitJdbcService;
 import com.dedicatedcode.reitti.repository.TripJdbcService;
 import com.dedicatedcode.reitti.repository.UserSettingsJdbcService;
 import com.dedicatedcode.reitti.service.MetadataOverrideService;
+import com.dedicatedcode.reitti.service.PlaceNameResolver;
 import com.dedicatedcode.reitti.service.TimeUtil;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,15 +32,18 @@ public class MetadataController {
     private final ProcessedVisitJdbcService processedVisitJdbcService;
     private final MetadataOverrideService metadataService;
     private final UserSettingsJdbcService userSettingsJdbcService;
+    private final PlaceNameResolver placeNameResolver;
 
     public MetadataController(TripJdbcService tripJdbcService,
                               ProcessedVisitJdbcService processedVisitJdbcService,
                               MetadataOverrideService metadataService,
-                              UserSettingsJdbcService userSettingsJdbcService) {
+                              UserSettingsJdbcService userSettingsJdbcService,
+                              PlaceNameResolver placeNameResolver) {
         this.tripJdbcService = tripJdbcService;
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.metadataService = metadataService;
         this.userSettingsJdbcService = userSettingsJdbcService;
+        this.placeNameResolver = placeNameResolver;
     }
 
     @GetMapping("/{type}/{id}")
@@ -48,6 +52,7 @@ public class MetadataController {
                               @PathVariable Long id,
                               Model model,
                               @RequestParam(defaultValue = "UTC") ZoneId timezone,
+                              @RequestParam(required = false) String nameAt,
                               @RequestParam(required = false) String returnUrl) {
 
         UserSettings userSettings = this.userSettingsJdbcService.getOrCreateDefaultSettings(user.getId());
@@ -65,7 +70,8 @@ public class MetadataController {
         model.addAttribute("availableMoods", Mood.values());
         model.addAttribute("returnUrl", returnUrl);
         visit.ifPresent(p -> {
-            model.addAttribute("name", p.getPlace().getName());
+            model.addAttribute("name", placeNameResolver.displayName(p.getPlace(),
+                                                                     TimeUtil.endOfDay(nameAt, timezone, p.getStartTime())));
             model.addAttribute("timerange", TimeUtil.formatTimeRange(p.getStartTime(), p.getEndTime(), timezone, LocalDate.now(), userSettings));
         });
         trip.ifPresent(t -> model.addAttribute("timerange", TimeUtil.formatTimeRange(t.getStartTime(), t.getEndTime(), timezone, LocalDate.now(), userSettings)));
@@ -120,5 +126,4 @@ public class MetadataController {
             return "redirect:/";
         }
     }
-
 }

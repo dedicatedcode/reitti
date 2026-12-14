@@ -80,7 +80,7 @@ public class SuppressedVisitJdbcService {
     private static final String INFO_SELECT = """
             SELECT sv.id, sv.place_id, sp.name AS place_name, sv.latitude_centroid, sv.longitude_centroid, sv.start_time, sv.end_time
             FROM suppressed_visits sv
-            LEFT JOIN significant_places sp ON sv.place_id = sp.id
+            LEFT JOIN significant_places_current sp ON sv.place_id = sp.id
             WHERE sv.user_id = ?
             """;
 

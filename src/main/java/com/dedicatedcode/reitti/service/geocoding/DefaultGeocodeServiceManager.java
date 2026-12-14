@@ -58,13 +58,19 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     @Transactional
     @Override
     public Optional<GeocodeResult> reverseGeocode(SignificantPlace significantPlace, boolean recordResponse) {
+        return reverseGeocodeCandidates(significantPlace, recordResponse).stream().findFirst();
+    }
+
+    @Transactional
+    @Override
+    public List<GeocodeResult> reverseGeocodeCandidates(SignificantPlace significantPlace, boolean recordResponse) {
         double latitude = significantPlace.getLatitudeCentroid();
         double longitude = significantPlace.getLongitudeCentroid();
         List<GeocodeService> availableServices = geocodeServiceJdbcService.findByEnabledTrueOrderByPriority();
 
         if (availableServices.isEmpty()) {
             logger.warn("No enabled geocoding services available");
-            return Optional.empty();
+            return List.of();
         }
 
         Map<Integer, List<GeocodeService>> servicesByPriority = availableServices.stream()
@@ -72,13 +78,13 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
 
         for (Map.Entry<Integer, List<GeocodeService>> entry : servicesByPriority.entrySet()) {
             List<GeocodeService> priorityGroup = entry.getValue();
-            Optional<GeocodeResult> result = callGeocodeService(priorityGroup, latitude, longitude, significantPlace, recordResponse);
-            if (result.isPresent()) {
+            List<GeocodeResult> result = callGeocodeService(priorityGroup, latitude, longitude, significantPlace, recordResponse);
+            if (!result.isEmpty()) {
                 return result;
             }
         }
 
-        return Optional.empty();
+        return List.of();
     }
 
     @Override
@@ -119,7 +125,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         }
     }
 
-    private Optional<GeocodeResult> callGeocodeService(List<? extends GeocodeService> availableServices, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
+    private List<GeocodeResult> callGeocodeService(List<? extends GeocodeService> availableServices, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
         List<? extends GeocodeService> shuffledServices = new ArrayList<>(availableServices);
         Collections.shuffle(shuffledServices);
 
@@ -135,7 +141,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
                     if (recordResponse) {
                         recordSuccess(service);
                     }
-                    return result.stream().findFirst();
+                    return result;
                 }
             } catch (Exception e) {
                 logger.warn("Geocoding failed for service [{}]: [{}]", service.getName(), e.getMessage());
@@ -148,7 +154,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
         return handleWaitingServices(waitingServices, latitude, longitude, significantPlace, recordResponse);
     }
 
-    private Optional<GeocodeResult> handleWaitingServices(List<GeocodeService> waitingServices, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
+    private List<GeocodeResult> handleWaitingServices(List<GeocodeService> waitingServices, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
         for (GeocodeService service : waitingServices) {
             this.nominatimRateLimiter.acquireBlockingly();
             try {
@@ -157,7 +163,7 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
                     if (recordResponse) {
                         recordSuccess(service);
                     }
-                    return result.stream().findFirst();
+                    return result;
                 }
             } catch (Exception e) {
                 logger.warn("Calling awaited geocoding failed for service [{}]: [{}]", service.getName(), e.getMessage());
@@ -166,50 +172,50 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
                 }
             }
         }
-        return Optional.empty();
+        return List.of();
     }
 
     private List<GeocodeResult> performGeocode(GeocodeService service, double latitude, double longitude, SignificantPlace significantPlace, boolean recordResponse) {
+        String response;
         try {
-            String response = callService(service, latitude, longitude);
+            response = callService(service, latitude, longitude);
+        } catch (Exception e) {
+            recordFailure(service, significantPlace, e, recordResponse);
+            return Collections.emptyList();
+        }
+
+        try {
             List<GeocodeResult> geocodeResult = extractGeoCodeResult(service.getType(), response);
-            if (recordResponse && !geocodeResult.isEmpty()) {
+            if (recordResponse) {
                 geocodingResponseJdbcService.insert(new GeocodingResponse(
                         significantPlace.getId(),
                         response,
                         service.getName(),
                         Instant.now(),
-                        GeocodingResponse.GeocodingStatus.SUCCESS,
-                        null
-                ));
-            } else if (recordResponse){
-                geocodingResponseJdbcService.insert(new GeocodingResponse(
-                        significantPlace.getId(),
-                        response,
-                        service.getName(),
-                        Instant.now(),
-                        GeocodingResponse.GeocodingStatus.ZERO_RESULTS,
+                        geocodeResult.isEmpty() ? GeocodingResponse.GeocodingStatus.ZERO_RESULTS : GeocodingResponse.GeocodingStatus.SUCCESS,
                         null
                 ));
             }
             return geocodeResult;
-
         } catch (Exception e) {
-            logger.error("Failed to call geocoding service [{}]: [{}]", service.getName(), e.getMessage());
-            GeocodingResponse.GeocodingStatus status = determineErrorStatus(e);
-            if (recordResponse) {
-                geocodingResponseJdbcService.insert(new GeocodingResponse(
-                        significantPlace.getId(),
-                        null,
-                        service.getName(),
-                        Instant.now(),
-                        status,
-                        e.getMessage()
-                ));
-            }
-            recordError(service);
+            recordFailure(service, significantPlace, e, recordResponse);
+            return Collections.emptyList();
         }
-        return Collections.emptyList();
+    }
+
+    private void recordFailure(GeocodeService service, SignificantPlace significantPlace, Exception e, boolean recordResponse) {
+        logger.error("Failed to call geocoding service [{}]: [{}]", service.getName(), e.getMessage());
+        if (recordResponse) {
+            geocodingResponseJdbcService.insert(new GeocodingResponse(
+                    significantPlace.getId(),
+                    null,
+                    service.getName(),
+                    Instant.now(),
+                    determineErrorStatus(e),
+                    e.getMessage()
+            ));
+        }
+        recordError(service);
     }
 
     private String callService(GeocodeService service, double latitude, double longitude) {

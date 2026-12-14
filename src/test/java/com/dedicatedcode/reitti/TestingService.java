@@ -57,6 +57,8 @@ public class TestingService {
     @Autowired
     private SignificantPlaceJdbcService significantPlaceJdbcService;
     @Autowired
+    private PlaceHistoryJdbcService placeHistoryJdbcService;
+    @Autowired
     private ApiTokenJdbcService apiTokenJdbcService;
     @Autowired
     private DeviceJdbcService deviceJdbcService;
@@ -182,7 +184,8 @@ public class TestingService {
     public SignificantPlace newSignificantPlace(User user, double latitude, double longitude, String name) {
         SignificantPlace significantPlace = this.significantPlaceJdbcService.create(user, SignificantPlace.create(latitude, longitude));
         if (name != null) {
-            return this.significantPlaceJdbcService.update(user, significantPlace.withName(name));
+            this.placeHistoryJdbcService.replaceCurrentOsmValues(significantPlace.getId(), name, null, null, null);
+            return this.significantPlaceJdbcService.findById(significantPlace.getId()).orElseThrow();
         } else {
             return significantPlace;
         }

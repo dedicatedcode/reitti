@@ -165,7 +165,7 @@ SELECT
                                                                                                  - LOWER(lm.time_range * TSTZRANGE(v.start_time, v.end_time)) DESC
                                                                                           LIMIT 1
                                                                                       ) lm ON TRUE
-                                                                                      LEFT JOIN significant_places s ON s.id = v.place_id
+                                                                                      LEFT JOIN significant_places_current s ON s.id = v.place_id
                                                                                       WHERE v.user_id = :userId
                                                                                         AND v.start_time >= :start AND v.start_time <= :end
                                                                                       GROUP BY 1, 2, 3, 4, 5, 6, 7
