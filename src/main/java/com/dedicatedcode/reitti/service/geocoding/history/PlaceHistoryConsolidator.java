@@ -36,8 +36,7 @@ public final class PlaceHistoryConsolidator {
 
     private static boolean hasSameName(PlaceHistoryEntry left, PlaceHistoryEntry right) {
         return Objects.equals(normalizedName(left.name()), normalizedName(right.name()))
-                && left.type() == right.type()
-                && Objects.equals(normalizedName(left.city()), normalizedName(right.city()));
+                && left.type() == right.type();
     }
 
     static String normalizedName(String name) {

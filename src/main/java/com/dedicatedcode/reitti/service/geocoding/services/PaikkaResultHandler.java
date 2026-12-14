@@ -4,6 +4,7 @@ import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
+import com.dedicatedcode.reitti.service.geocoding.history.PlaceHistoryConsolidator;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
@@ -50,7 +51,12 @@ public class PaikkaResultHandler implements ResultHandler{
             String countryCode = "";
             for (JsonNode level : best.path("hierarchy")) {
                 if (level.path("level").asInt() == 10) district = level.path("name").asText();
-                if (level.path("level").asInt() == 2) countryCode = level.path("country_code").asText();
+                if (level.path("level").asInt() == 2) {
+                    String code = level.path("country_code").asText("");
+                    if (StringUtils.hasText(code)) {
+                        countryCode = code;
+                    }
+                }
             }
 
             GeocodeResult result = createGeoCodeResult(
@@ -69,7 +75,7 @@ public class PaikkaResultHandler implements ResultHandler{
                     .withBoundary(extractBoundary(best.path("boundary")))
                     .withHistory(
                             readIdentity(best),
-                            readHistory(best),
+                            PlaceHistoryConsolidator.consolidate(readHistory(best)),
                             historySupported,
                             best.path("history_truncated").asBoolean(false));
         }).filter(Objects::nonNull).toList();
@@ -102,6 +108,7 @@ public class PaikkaResultHandler implements ResultHandler{
         }
         List<PlaceHistoryEntry> entries = new ArrayList<>(history.size());
         for (JsonNode entry : history) {
+            String country = entry.path("address").path("country").asText("");
             entries.add(new PlaceHistoryEntry(
                     null,
                     null,
@@ -111,7 +118,7 @@ public class PaikkaResultHandler implements ResultHandler{
                     determinePlaceType(entry.path("type").asText(null), entry.path("subtype").asText(null)),
                     readAddress(entry.path("address")),
                     entry.path("address").path("city").asText(null),
-                    null,
+                    StringUtils.hasText(country) ? country.toLowerCase(Locale.ROOT) : null,
                     entry.path("subtype").asText(null),
                     PlaceHistoryEntry.Source.OSM,
                     entry.path("version").asLong(0) > 0 ? entry.path("version").asLong() : null,

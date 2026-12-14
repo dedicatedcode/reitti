@@ -44,6 +44,36 @@ public class PlaceNameResolver {
                 .orElse(place.getType());
     }
 
+    public String displayAddress(SignificantPlace place, Instant at) {
+        if (place == null) {
+            return "";
+        }
+        return effectiveEntry(place, at)
+                .map(PlaceHistoryEntry::address)
+                .filter(StringUtils::hasText)
+                .orElse(place.getAddress());
+    }
+
+    public String displayCity(SignificantPlace place, Instant at) {
+        if (place == null) {
+            return "";
+        }
+        return effectiveEntry(place, at)
+                .map(PlaceHistoryEntry::city)
+                .filter(StringUtils::hasText)
+                .orElse(place.getCity());
+    }
+
+    public String displayCountryCode(SignificantPlace place, Instant at) {
+        if (place == null) {
+            return "";
+        }
+        return effectiveEntry(place, at)
+                .map(PlaceHistoryEntry::countryCode)
+                .filter(StringUtils::hasText)
+                .orElse(place.getCountryCode());
+    }
+
     public String fallbackName(SignificantPlace place) {
         if (StringUtils.hasText(place.getName())) {
             return place.getName();

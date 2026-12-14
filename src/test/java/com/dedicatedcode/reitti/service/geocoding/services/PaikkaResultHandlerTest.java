@@ -105,12 +105,69 @@ class PaikkaResultHandlerTest {
         assertTrue(result.historySupported());
         assertFalse(result.historyTruncated());
 
-        assertEquals(9, result.history().size());
+        assertEquals(4, result.history().size());
         assertEquals("Jazz Club Sclot", result.history().getFirst().name());
         assertEquals(java.time.Instant.parse("2012-04-25T23:46:46Z"), result.history().getFirst().validFrom());
         assertEquals("Kunstfabrik Schlot", result.history().getLast().name());
         assertNull(result.history().getLast().validTo());
         assertEquals("Schlegelstraße 26, 10115 Berlin", result.history().getFirst().address());
+    }
+
+    @Test
+    void keepsTheCountryCodeWhenAnotherLevelTwoNodeHasNone() throws Exception {
+        String json = """
+                {
+                  "results": [
+                    {
+                      "display_name": "Test Location",
+                      "type": "amenity",
+                      "distance_km": 0.1,
+                      "address": {"city": "Berlin", "country": "DE", "postcode": "10437"},
+                      "hierarchy": [
+                        {"level": 1, "name": "European Union", "country_code": ""},
+                        {"level": 2, "name": "Deutschland", "country_code": "DE"},
+                        {"level": 2, "name": "Germany (Landmass)", "country_code": ""},
+                        {"level": 10, "name": "Prenzlauer Berg"}
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> result = handler.handle(mapper.readTree(json));
+
+        assertFalse(result.isEmpty());
+        assertEquals("de", result.getFirst().countryCode());
+    }
+
+    @Test
+    void readsLowercasedCountryFromTheHistoryAddress() throws Exception {
+        String json = """
+                {
+                  "metadata": {"historyEnabled": true},
+                  "results": [
+                    {
+                      "display_name": "Cem Grill",
+                      "type": "amenity",
+                      "subtype": "fast_food",
+                      "distance_km": 0.1,
+                      "address": {"city": "Berlin", "country": "DE", "postcode": "10437", "house_number": "1"},
+                      "hierarchy": [{"level": 2, "name": "Deutschland", "country_code": "DE"}],
+                      "history": [
+                        {"valid_from": "2020-06-19T18:45:30Z", "valid_to": null, "version": 13,
+                         "type": "amenity", "subtype": "fast_food",
+                         "names": {"default": "Cem Grill"},
+                         "address": {"city": "Berlin", "country": "DE", "postcode": "10437", "house_number": "1"}}
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(json));
+
+        assertFalse(results.isEmpty());
+        assertEquals("de", results.getFirst().history().getFirst().countryCode());
     }
 
     @Test

@@ -543,10 +543,13 @@
                     <form th:hx-post="@{/settings/places/{placeId}/geocode(placeId=${place.id()})}"
                           hx-target="#geocoding-drawer"
                           hx-swap="innerHTML"
+                          hx-indicator="#geocode-spinner"
                           style="margin-top: 10px;">
                         <input type="hidden" name="returnUrl" th:value="${returnUrl}">
-                        <button type="submit" class="btn btn-default btn-block"
-                                th:text="#{places.geocode.button}">Geocode Place</button>
+                        <button type="submit" class="btn btn-default btn-block">
+                            <span th:text="#{places.geocode.button}">Geocode Place</span>
+                            <span id="geocode-spinner" class="htmx-indicator"><i class="lni lni-is-spinning lni-spinner-2-sacle"></i></span>
+                        </button>
                     </form>
 
                     <button type="button" class="btn btn-default btn-block"
