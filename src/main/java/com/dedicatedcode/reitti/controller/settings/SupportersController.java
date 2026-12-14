@@ -30,28 +30,31 @@ public class SupportersController {
     }
 
     @GetMapping("/supporters")
+    @SuppressWarnings("unchecked")
     public String getPage(@AuthenticationPrincipal User user, Model model) {
         model.addAttribute("dataManagementEnabled", dataManagementEnabled);
         model.addAttribute("activeSection", "supporters");
         model.addAttribute("isAdmin", user.getRole() == Role.ADMIN);
 
         try {
-            List<Map<String, Object>> supporters = loadSupporters();
+            var data = loadSupporters();
+            List<Map<String, Object>> supporters = (List<Map<String, Object>>) data.getOrDefault("supporters", List.of());
+            List<Map<String, Object>> contributors = (List<Map<String, Object>>) data.getOrDefault("contributors", List.of());
             model.addAttribute("supporters", supporters);
             model.addAttribute("supportersJson", this.objectMapper.writeValueAsString(supporters));
+            model.addAttribute("contributorsJson", this.objectMapper.writeValueAsString(contributors));
         } catch (IOException e) {
             model.addAttribute("supporters", List.of());
             model.addAttribute("supportersJson", "[]");
+            model.addAttribute("contributorsJson", "[]");
         }
 
         return "settings/supporters";
     }
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> loadSupporters() throws IOException {
+    private Map<String, Object> loadSupporters() throws IOException {
         var resource = new ClassPathResource("supporters.json");
-        var data = this.objectMapper.readValue(resource.getInputStream(), new TypeReference<Map<String, Object>>() {
+        return this.objectMapper.readValue(resource.getInputStream(), new TypeReference<Map<String, Object>>() {
         });
-        return (List<Map<String, Object>>) data.get("supporters");
     }
 }

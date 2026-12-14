@@ -24,18 +24,6 @@ jobs:
         with:
           seed: 'false'
 
-      - name: Install dependencies for acknowledgments script
-        run: |
-          sudo apt-get update                                                                                                                                                                                                                                                         
-          sudo apt-get install -y jq curl                                                                                                                                                                                                                                             
-
-      - name: Generate acknowledgments data
-        run: |
-          chmod +x scripts/generate-acknowledgments.sh                                                                                                                                                                                                                                
-          ./scripts/generate-acknowledgments.sh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Build JAR without tests
         run: mvn compile package -DskipTests
 

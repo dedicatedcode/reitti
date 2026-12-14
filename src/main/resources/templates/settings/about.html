@@ -49,32 +49,6 @@
                     Reitti wouldn't be possible without the amazing contributions from our community and the incredible open-source projects we build upon.
                 </p>
 
-                <!-- Contributors Section -->
-                <div class="contributors-section" th:if="${!contributors.isEmpty()}">
-                    <h4 class="section-title">
-                        <i class="lni lni-user-4"></i>
-                        <span th:text="#{about.contributors.title}">Contributors</span>
-                    </h4>
-                    <div class="contributors-grid">
-                        <div class="contributor-card" th:each="contributor : ${contributors}">
-                            <div class="contributor-avatar">
-                                <img th:src="${contributor.avatar}" th:alt="${contributor.name}" />
-                                <div class="contributor-badge">
-                                    <i class="lni lni-github"></i>
-                                </div>
-                            </div>
-                            <div class="contributor-info">
-                                <h5 class="contributor-name" th:text="${contributor.name}">Name</h5>
-                                <a th:href="'https://github.com/' + ${contributor.github}" class="contributor-link" target="_blank">
-                                    <i class="lni lni-github"></i>
-                                    <span th:text="${contributor.github}">GitHub</span>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-
                 <!-- Open Source Projects Section -->
                 <div class="projects-section" th:if="${!projects.isEmpty()}">
                     <h4 class="section-title">
