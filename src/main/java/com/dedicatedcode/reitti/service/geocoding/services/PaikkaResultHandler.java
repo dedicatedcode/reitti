@@ -66,6 +66,7 @@ public class PaikkaResultHandler implements ResultHandler{
             );
 
             return result.withLocation(best.path("lat").asDouble(), best.path("lon").asDouble())
+                    .withBoundary(extractBoundary(best.path("boundary")))
                     .withHistory(
                             readIdentity(best),
                             readHistory(best),

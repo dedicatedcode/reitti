@@ -1565,7 +1565,18 @@
             if (!drawer) return;
             drawer.classList.remove('active');
             drawer.innerHTML = '';
+            window.__reittiGeoBoundaries = {};
         }
+
+        window.reittiLoadGeoCodeBoundary = function(button) {
+            const key = button.dataset ? button.dataset.bkey : null;
+            const points = (window.__reittiGeoBoundaries || {})[key];
+            if (!points || points.length < 3) return;
+            polygonEditor.clearPolygon();
+            polygonEditor.loadExistingPolygon(points);
+            const centroid = calculatePolygonCentroid(polygonEditor.getPolygonPoints());
+            updateCoordinatesDisplay(centroid.lat, centroid.lng);
+        };
 
         document.body.addEventListener('htmx:afterSettle', function(event) {
             if (event.detail.target.id === 'geocoding-drawer') {
@@ -1578,8 +1589,15 @@
                     closeBtn.addEventListener('click', function() {
                         drawer.classList.remove('active');
                         drawer.innerHTML = '';
+                        window.__reittiGeoBoundaries = {};
                     });
                 }
+
+                drawer.querySelectorAll('.load-boundary-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        window.reittiLoadGeoCodeBoundary(btn);
+                    });
+                });
             }
         });
 

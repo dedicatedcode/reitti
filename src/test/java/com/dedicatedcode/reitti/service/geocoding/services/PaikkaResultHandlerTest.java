@@ -1,5 +1,6 @@
 package com.dedicatedcode.reitti.service.geocoding.services;
 
+import com.dedicatedcode.reitti.model.geo.GeoPoint;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
@@ -64,6 +65,28 @@ class PaikkaResultHandlerTest {
         String label = result.getFirst().label();
         assertEquals("Sofia Spa", label, "Expected a shop, but got: " + label);
         assertEquals(SignificantPlace.PlaceType.OTHER, result.getFirst().placeType());
+        assertNull(result.getFirst().boundary(), "Sofia Spa has no boundary");
+    }
+
+    @Test
+    void extractsBoundaryAsOpenRing() throws Exception {
+        InputStream is = getClass().getResourceAsStream("/data/geocoding/paikka/shop_first.json");
+        assertNotNull(is, "Test resource not found");
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(is));
+
+        GeocodeResult withBoundary = results.stream()
+                .filter(r -> r.boundary() != null && !r.boundary().isEmpty())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Expected at least one result with a boundary"));
+
+        assertTrue(withBoundary.boundary().size() >= 3);
+        GeoPoint first = withBoundary.boundary().get(0);
+        GeoPoint last = withBoundary.boundary().get(withBoundary.boundary().size() - 1);
+        assertFalse(first.latitude() == last.latitude() && first.longitude() == last.longitude(),
+                "Boundary should be an open ring without a duplicated closing point");
+        assertNotNull(withBoundary.latitude());
+        assertNotNull(withBoundary.longitude());
     }
 
     @Test

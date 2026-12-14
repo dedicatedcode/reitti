@@ -1,16 +1,52 @@
 package com.dedicatedcode.reitti.service.geocoding.services;
 
+import com.dedicatedcode.reitti.model.geo.GeoPoint;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
 import tools.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public interface ResultHandler {
     boolean canHandle(GeocoderType type);
 
     List<GeocodeResult> handle(JsonNode root);
+
+    default List<GeoPoint> extractBoundary(JsonNode boundaryNode) {
+        if (boundaryNode == null || !boundaryNode.isObject()) {
+            return null;
+        }
+        String type = boundaryNode.path("type").asString("");
+        JsonNode coordinates = boundaryNode.path("coordinates");
+        if ("Polygon".equals(type) && coordinates.isArray() && !coordinates.isEmpty()) {
+            return toPoints(coordinates.get(0));
+        }
+        if ("MultiPolygon".equals(type) && coordinates.isArray() && !coordinates.isEmpty() && coordinates.get(0).isArray() && !coordinates.get(0).isEmpty()) {
+            return toPoints(coordinates.get(0).get(0));
+        }
+        return null;
+    }
+
+    private List<GeoPoint> toPoints(JsonNode ring) {
+        List<GeoPoint> points = new ArrayList<>();
+        for (JsonNode coordinate : ring) {
+            if (!coordinate.isArray() || coordinate.size() < 2) {
+                continue;
+            }
+            points.add(new GeoPoint(coordinate.get(1).asDouble(), coordinate.get(0).asDouble()));
+        }
+        if (points.size() >= 2) {
+            GeoPoint first = points.getFirst();
+            GeoPoint last = points.getLast();
+            if (Math.abs(first.latitude() - last.latitude()) < 1e-9 && Math.abs(first.longitude() - last.longitude()) < 1e-9) {
+                points.removeLast();
+            }
+        }
+        return points.size() < 3 ? Collections.emptyList() : Collections.unmodifiableList(points);
+    }
 
     default GeocodeResult createGeoCodeResult(String label, String street, String houseNumber, String postcode, String city, String district, String countryCode, String placeTypeValue, String subtypeValue) {
         if (label.isEmpty() && !street.isEmpty()) {

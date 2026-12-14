@@ -2,6 +2,7 @@ package com.dedicatedcode.reitti.controller.settings;
 
 import com.dedicatedcode.reitti.IntegrationTest;
 import com.dedicatedcode.reitti.TestingService;
+import com.dedicatedcode.reitti.model.geo.GeoPoint;
 import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
@@ -118,5 +119,22 @@ class PlaceHistoryApplyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("3 historical versions")))
                 .andExpect(content().string(containsString("apply-geocode-result")));
+    }
+
+    @Test
+    void geocodingDrawerShowsLoadBoundaryOnlyWhenBoundaryPresent() throws Exception {
+        GeocodeResult withBoundary = result("Cem’s Diner Burgerhouse", DINER, 52.49972, 13.41765, 3).withBoundary(
+                List.of(new GeoPoint(52.4996, 13.4176),
+                        new GeoPoint(52.4997, 13.4177),
+                        new GeoPoint(52.4998, 13.4175)));
+        when(geocodeServiceManager.reverseGeocodeAll(any())).thenReturn(Map.of(
+                GeocoderType.PAIKKA, List.of(withBoundary,
+                        result("Flip", FLIP, 52.49957, 13.41771, 1))));
+
+        mockMvc.perform(post("/settings/places/{id}/geocode", place.getId()).with(csrf()).with(user(user)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("load-boundary-btn")))
+                .andExpect(content().string(containsString("Load Boundary")))
+                .andExpect(content().string(containsString("__reittiGeoBoundaries")));
     }
 }
