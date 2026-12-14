@@ -99,7 +99,7 @@
                     </div>
                     <div class="action-card">
                         <h4 th:text="#{places.history.load.title}">Load Place History</h4>
-                        <p th:text="#{places.history.load.description}">Fetches the name history for all places that do not have it yet</p>
+                        <p th:text="#{places.history.load.description}">Fetches the history for all places that do not have it yet</p>
                         <button class="btn"
                                 th:attr="hx-post=@{/settings/places/load-history(page=${currentPage}, search=${search})}"
                                 hx-target="#places-management"

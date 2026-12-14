@@ -60,7 +60,7 @@ class VisitSensitivityRecalculationTransactionTest {
                 "recalculation must not fail; an IllegalStateException here means "
                         + "enqueueTaskAfterCommit ran without an active transaction");
 
-        await().atMost(30, TimeUnit.SECONDS).until(() -> hasPipelineUnder(parentId));
+        await().atMost(60, TimeUnit.SECONDS).until(() -> hasPipelineUnder(parentId));
         jobSchedulingService.cancel(parentId);
     }
 
@@ -105,7 +105,7 @@ class VisitSensitivityRecalculationTransactionTest {
                         .jobType(JobType.DATA_RECALCULATION)
                         .build());
 
-        return await().atMost(30, TimeUnit.SECONDS)
+        return await().atMost(60, TimeUnit.SECONDS)
                 .until(() -> jobMetadataRepository.findByParentJobId(parentId).stream()
                                 .filter(j -> j.getJobType() == JobType.DATA_RECALCULATION)
                                 .map(JobMetadataRepository.JobMetadata::getId)

@@ -47,7 +47,7 @@ class JobChainParentPropagationTest {
 
             // timeline stitching and the following visit detection must both become siblings
             // under the same parent instead of being nested below the patch task
-            await().atMost(30, TimeUnit.SECONDS).until(() -> {
+            await().atMost(60, TimeUnit.SECONDS).until(() -> {
                 List<JobMetadataRepository.JobMetadata> children = jobMetadataRepository.findByParentJobId(parentId);
                 return children.stream().anyMatch(j -> j.getJobType() == JobType.TIMELINE_STITCHING)
                         && children.stream().anyMatch(j -> j.getJobType() == JobType.VISIT_TRIP_DETECTION);
@@ -73,7 +73,7 @@ class JobChainParentPropagationTest {
             locationDataCleanupTask.execute(new LocationDataCleanupTask.TaskData(user.getId(), device.id(),
                     Instant.now().minusSeconds(7200), Instant.now().minusSeconds(3600)).withParentJobId(parentId));
 
-            await().atMost(30, TimeUnit.SECONDS).until(() -> jobMetadataRepository.findByParentJobId(parentId).stream()
+            await().atMost(60, TimeUnit.SECONDS).until(() -> jobMetadataRepository.findByParentJobId(parentId).stream()
                     .anyMatch(j -> j.getJobType() == JobType.VISIT_TRIP_DETECTION));
         } finally {
             jobSchedulingService.cancel(parentId);

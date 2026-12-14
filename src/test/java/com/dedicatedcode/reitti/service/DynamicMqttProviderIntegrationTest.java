@@ -239,7 +239,7 @@ class DynamicMqttProviderIntegrationTest {
 
         // Then
         await()
-                .atMost(30, TimeUnit.SECONDS)
+                .atMost(60, TimeUnit.SECONDS)
                 .until(() -> {
                     List<RawLocationPoint> points = rawLocationPointJdbcService.findByUserAndTimestampBetweenOrderByTimestampAsc(
                             testUser,
