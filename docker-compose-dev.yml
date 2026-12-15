@@ -61,6 +61,7 @@ services:
       - apprise-attach:/attach
   overlay-extension:
     image: dedicatedcode/reitti-overlay-extension:develop
+    profiles: [full]
     restart: unless-stopped
     ports:
       - "8091:8090"
@@ -70,6 +71,7 @@ services:
       DEFAULT_TIMEZONE: Europe/Berlin
   gtfs-rt-extension:
     image: dedicatedcode/reitti-gtfs-rt-extension:develop
+    profiles: [full]
     restart: unless-stopped
     environment:
       PUBLIC_BASE_URL: http://localhost:8092
