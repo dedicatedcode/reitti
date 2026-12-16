@@ -14,6 +14,10 @@ public interface GeocodeServiceManager {
         return reverseGeocode(significantPlace, recordResponse).map(List::of).orElse(List.of());
     }
 
+    default List<GeocodeResult> reverseHistoryCandidates(SignificantPlace significantPlace) {
+        return reverseGeocodeCandidates(significantPlace, false);
+    }
+
     Map<String, Object> test(GeocodeService service, double testLat, double testLng);
 
     Map<GeocoderType, List<GeocodeResult>> reverseGeocodeAll(SignificantPlace significantPlace);

@@ -188,6 +188,51 @@ class DefaultGeocodeServiceManagerTest {
     }
 
     @Test
+    void reverseHistoryCandidatesSkipsNonHistoryGeocoderAtLowerPriority() {
+        DefaultGeocodeServiceManager manager = new DefaultGeocodeServiceManager(
+                geocodeServiceJdbcService,
+                geocodingResponseJdbcService,
+                nominatimRateLimiter,
+                restTemplate,
+                new ObjectMapper(),
+                List.of(new PaikkaResultHandler(), new GeocodeJsonResultHandler()),
+                i18nService,
+                3
+        );
+        GeocodeService nominatim = new GeocodeService(1L, "Nominatim", "http://nominatim.test",
+                true, 0, null, null, GeocoderType.NOMINATIM, Map.of(), 1, 1L);
+        GeocodeService paikka = new GeocodeService(2L, "Paikka", "http://paikka.test",
+                true, 0, null, null, GeocoderType.PAIKKA, Map.of(), 2, 1L);
+        when(geocodeServiceJdbcService.findByEnabledTrueOrderByPriority()).thenReturn(List.of(nominatim, paikka));
+
+        String paikkaJson = """
+                {"results": [{"display_name": "Found", "type": "building", "address": {"street": "S", "city": "C"},
+                  "hierarchy": [{"country_code": "FI"}], "id": 1, "osm_type": "node"}],
+                  "metadata": {"historyEnabled": true}}
+                """;
+        when(restTemplate.exchange(contains("paikka.test"), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                .thenReturn(ResponseEntity.ok(paikkaJson));
+
+        List<GeocodeResult> results = manager.reverseHistoryCandidates(SignificantPlace.create(52.53, 13.385));
+
+        assertThat(results).isNotEmpty();
+        verify(restTemplate, Mockito.never()).exchange(startsWith("http://nominatim.test"), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
+        verify(restTemplate).exchange(contains("paikka.test"), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
+    }
+
+    @Test
+    void reverseHistoryCandidatesReturnsEmptyWhenOnlyNonHistoryServicesEnabled() {
+        GeocodeService nominatim = new GeocodeService(1L, "Nominatim", "http://nominatim.test",
+                true, 0, null, null, GeocoderType.NOMINATIM, Map.of(), 1, 1L);
+        when(geocodeServiceJdbcService.findByEnabledTrueOrderByPriority()).thenReturn(List.of(nominatim));
+
+        List<GeocodeResult> results = geocodeServiceManager.reverseHistoryCandidates(SignificantPlace.create(52.53, 13.385));
+
+        assertThat(results).isEmpty();
+        verify(restTemplate, Mockito.never()).exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class));
+    }
+
+    @Test
     void addsHistoryParameterForPaikka() {
         DefaultGeocodeServiceManager manager = new DefaultGeocodeServiceManager(
                 geocodeServiceJdbcService,

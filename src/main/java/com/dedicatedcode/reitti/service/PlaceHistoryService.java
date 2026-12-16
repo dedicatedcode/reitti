@@ -51,7 +51,7 @@ public class PlaceHistoryService {
 
     @Transactional
     public boolean refresh(User user, SignificantPlace place) {
-        Optional<GeocodeResult> candidate = resolveCandidate(place, place.getIdentity(), null, null);
+        Optional<GeocodeResult> candidate = resolveCandidate(place, place.getIdentity(), null, null, true);
         if (candidate.isEmpty()) {
             return false;
         }
@@ -66,7 +66,7 @@ public class PlaceHistoryService {
                                         SignificantPlace.PlaceIdentity identity,
                                         Double latitude, Double longitude,
                                         String name, String address, String city, String countryCode) {
-        Optional<GeocodeResult> candidate = resolveCandidate(place, identity, latitude, longitude);
+        Optional<GeocodeResult> candidate = resolveCandidate(place, identity, latitude, longitude, false);
         SignificantPlace updated;
         if (candidate.isPresent()) {
             replaceOsmHistory(place.getId(), candidate.get());
@@ -80,11 +80,13 @@ public class PlaceHistoryService {
     }
 
     Optional<GeocodeResult> resolveCandidate(SignificantPlace place, SignificantPlace.PlaceIdentity identity,
-                                             Double latitude, Double longitude) {
+                                             Double latitude, Double longitude, boolean historyOnly) {
         SignificantPlace query = latitude != null && longitude != null
                 ? SignificantPlace.create(latitude, longitude)
                 : place;
-        List<GeocodeResult> candidates = geocodeServiceManager.reverseGeocodeCandidates(query, false);
+        List<GeocodeResult> candidates = historyOnly
+                ? geocodeServiceManager.reverseHistoryCandidates(query)
+                : geocodeServiceManager.reverseGeocodeCandidates(query, false);
         return selectCandidate(candidates, identity != null ? identity : place.getIdentity(), place.getName());
     }
 

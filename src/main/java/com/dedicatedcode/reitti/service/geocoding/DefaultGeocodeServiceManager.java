@@ -64,9 +64,26 @@ public class DefaultGeocodeServiceManager implements GeocodeServiceManager {
     @Transactional
     @Override
     public List<GeocodeResult> reverseGeocodeCandidates(SignificantPlace significantPlace, boolean recordResponse) {
+        return reverseGeocodeCandidates(significantPlace, recordResponse, false);
+    }
+
+    @Transactional
+    @Override
+    public List<GeocodeResult> reverseHistoryCandidates(SignificantPlace significantPlace) {
+        return reverseGeocodeCandidates(significantPlace, false, true);
+    }
+
+    @Transactional
+    public List<GeocodeResult> reverseGeocodeCandidates(SignificantPlace significantPlace, boolean recordResponse, boolean historyOnly) {
         double latitude = significantPlace.getLatitudeCentroid();
         double longitude = significantPlace.getLongitudeCentroid();
         List<GeocodeService> availableServices = geocodeServiceJdbcService.findByEnabledTrueOrderByPriority();
+
+        if (historyOnly) {
+            availableServices = availableServices.stream()
+                    .filter(service -> service.getType().isHistoryEnabled())
+                    .toList();
+        }
 
         if (availableServices.isEmpty()) {
             logger.warn("No enabled geocoding services available");
