@@ -25,26 +25,38 @@
   ],
   "contributors": [
     {
-      "name": "sergeich",
+      "name": "GunseiKPaseri",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/488252?v=4",
-      "github": "sergeich",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/26956266?v=4",
+      "github": "GunseiKPaseri",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/sergeich"
+          "url": "https://github.com/GunseiKPaseri"
         }
       ]
     },
     {
-      "name": "hashworks",
+      "name": "stefanlinden",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/2362091?v=4",
-      "github": "hashworks",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/17253976?v=4",
+      "github": "stefanlinden",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/hashworks"
+          "url": "https://github.com/stefanlinden"
+        }
+      ]
+    },
+    {
+      "name": "sne11ius",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/773585?v=4",
+      "github": "sne11ius",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/sne11ius"
         }
       ]
     },
@@ -61,14 +73,50 @@
       ]
     },
     {
-      "name": "GunseiKPaseri",
+      "name": "rodrigomescua",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/26956266?v=4",
-      "github": "GunseiKPaseri",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/4534401?v=4",
+      "github": "rodrigomescua",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/GunseiKPaseri"
+          "url": "https://github.com/rodrigomescua"
+        }
+      ]
+    },
+    {
+      "name": "ChillWithMill",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/93768467?v=4",
+      "github": "ChillWithMill",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/ChillWithMill"
+        }
+      ]
+    },
+    {
+      "name": "ccidecio",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/15988274?v=4",
+      "github": "ccidecio",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/ccidecio"
+        }
+      ]
+    },
+    {
+      "name": "Dimarom4",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/65193765?v=4",
+      "github": "Dimarom4",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Dimarom4"
         }
       ]
     },
@@ -85,14 +133,146 @@
       ]
     },
     {
-      "name": "Shreyashmajge",
+      "name": "christian-ho",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/138026726?v=4",
-      "github": "Shreyashmajge",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/57492542?v=4",
+      "github": "christian-ho",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/Shreyashmajge"
+          "url": "https://github.com/christian-ho"
+        }
+      ]
+    },
+    {
+      "name": "crazz",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/549108?v=4",
+      "github": "crazz",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/crazz"
+        }
+      ]
+    },
+    {
+      "name": "VMGPDev",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/276368144?v=4",
+      "github": "VMGPDev",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/VMGPDev"
+        }
+      ]
+    },
+    {
+      "name": "Xapitonov",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/92250089?v=4",
+      "github": "Xapitonov",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Xapitonov"
+        }
+      ]
+    },
+    {
+      "name": "sdreger",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/10501571?v=4",
+      "github": "sdreger",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/sdreger"
+        }
+      ]
+    },
+    {
+      "name": "hckuo0112",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/6434679?v=4",
+      "github": "hckuo0112",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/hckuo0112"
+        }
+      ]
+    },
+    {
+      "name": "tmdqja75",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/56805019?v=4",
+      "github": "tmdqja75",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/tmdqja75"
+        }
+      ]
+    },
+    {
+      "name": "SantosSi",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/31543615?v=4",
+      "github": "SantosSi",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/SantosSi"
+        }
+      ]
+    },
+    {
+      "name": "albanobattistella",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/34811668?v=4",
+      "github": "albanobattistella",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/albanobattistella"
+        }
+      ]
+    },
+    {
+      "name": "sergeich",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/488252?v=4",
+      "github": "sergeich",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/sergeich"
+        }
+      ]
+    },
+    {
+      "name": "adam0m",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/78829694?v=4",
+      "github": "adam0m",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/adam0m"
+        }
+      ]
+    },
+    {
+      "name": "hashworks",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/2362091?v=4",
+      "github": "hashworks",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/hashworks"
         }
       ]
     },
@@ -121,62 +301,14 @@
       ]
     },
     {
-      "name": "AntiApple4life",
+      "name": "Shreyashmajge",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/59315931?v=4",
-      "github": "AntiApple4life",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/138026726?v=4",
+      "github": "Shreyashmajge",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/AntiApple4life"
-        }
-      ]
-    },
-    {
-      "name": "jsixface",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/2518805?v=4",
-      "github": "jsixface",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/jsixface"
-        }
-      ]
-    },
-    {
-      "name": "Dimarom4",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/65193765?v=4",
-      "github": "Dimarom4",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/Dimarom4"
-        }
-      ]
-    },
-    {
-      "name": "dragonfly8677",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/23457506?v=4",
-      "github": "dragonfly8677",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/dragonfly8677"
-        }
-      ]
-    },
-    {
-      "name": "Jonsen94",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/6439641?v=4",
-      "github": "Jonsen94",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/Jonsen94"
+          "url": "https://github.com/Shreyashmajge"
         }
       ]
     },
@@ -193,14 +325,14 @@
       ]
     },
     {
-      "name": "sieren",
+      "name": "FreshImmuc",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/5174440?v=4",
-      "github": "sieren",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/65733898?v=4",
+      "github": "FreshImmuc",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/sieren"
+          "url": "https://github.com/FreshImmuc"
         }
       ]
     },
@@ -217,30 +349,6 @@
       ]
     },
     {
-      "name": "Terrance",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/4025899?v=4",
-      "github": "Terrance",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/Terrance"
-        }
-      ]
-    },
-    {
-      "name": "rodrigomescua",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/4534401?v=4",
-      "github": "rodrigomescua",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/rodrigomescua"
-        }
-      ]
-    },
-    {
       "name": "wjansenw",
       "tier": "contributor",
       "avatarUrl": "https://avatars.githubusercontent.com/u/25421739?v=4",
@@ -249,6 +357,78 @@
         {
           "label": "GitHub",
           "url": "https://github.com/wjansenw"
+        }
+      ]
+    },
+    {
+      "name": "sieren",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/5174440?v=4",
+      "github": "sieren",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/sieren"
+        }
+      ]
+    },
+    {
+      "name": "Jonsen94",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/6439641?v=4",
+      "github": "Jonsen94",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Jonsen94"
+        }
+      ]
+    },
+    {
+      "name": "jsixface",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/2518805?v=4",
+      "github": "jsixface",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/jsixface"
+        }
+      ]
+    },
+    {
+      "name": "AntiApple4life",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/59315931?v=4",
+      "github": "AntiApple4life",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/AntiApple4life"
+        }
+      ]
+    },
+    {
+      "name": "dragonfly8677",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/23457506?v=4",
+      "github": "dragonfly8677",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/dragonfly8677"
+        }
+      ]
+    },
+    {
+      "name": "Terrance",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/4025899?v=4",
+      "github": "Terrance",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Terrance"
         }
       ]
     }
