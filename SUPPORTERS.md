@@ -8,25 +8,40 @@ Thank you to everyone who supports Reitti.
 
 ## Contributor
 
-- @sergeich
-- @hashworks
-- @tomekrzymyszkiewicz
 - @GunseiKPaseri
+- @stefanlinden
+- @sne11ius
+- @tomekrzymyszkiewicz
+- @rodrigomescua
+- @ChillWithMill
+- @ccidecio
+- @Dimarom4
 - @LinFei83
-- @Shreyashmajge
+- @christian-ho
+- @crazz
+- @VMGPDev
+- @Xapitonov
+- @sdreger
+- @hckuo0112
+- @tmdqja75
+- @SantosSi
+- @albanobattistella
+- @sergeich
+- @adam0m
+- @hashworks
 - @claudiusbirdwhistle
 - @nilssonalex
-- @AntiApple4life
-- @jsixface
-- @Dimarom4
-- @dragonfly8677
-- @Jonsen94
+- @Shreyashmajge
 - @Leppi83
-- @sieren
+- @FreshImmuc
 - @subha0319
-- @Terrance
-- @rodrigomescua
 - @wjansenw
+- @sieren
+- @Jonsen94
+- @jsixface
+- @AntiApple4life
+- @dragonfly8677
+- @Terrance
 
 ## Become a supporter
 
