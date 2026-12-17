@@ -27,19 +27,19 @@ public class BulkReverseGeocodingJob implements Job {
 
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
     private final UserJdbcService userJdbcService;
-    private final ReverseGeocodingListener reverseGeocodingListener;
+    private final ReverseGeocodingJob reverseGeocodingJob;
     private final PlaceHistoryService placeHistoryService;
     private final JobMetadataRepository jobMetadataRepository;
 
     @Autowired
     public BulkReverseGeocodingJob(SignificantPlaceJdbcService significantPlaceJdbcService,
                                    UserJdbcService userJdbcService,
-                                   ReverseGeocodingListener reverseGeocodingListener,
+                                   ReverseGeocodingJob reverseGeocodingJob,
                                    PlaceHistoryService placeHistoryService,
                                    JobMetadataRepository jobMetadataRepository) {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
         this.userJdbcService = userJdbcService;
-        this.reverseGeocodingListener = reverseGeocodingListener;
+        this.reverseGeocodingJob = reverseGeocodingJob;
         this.placeHistoryService = placeHistoryService;
         this.jobMetadataRepository = jobMetadataRepository;
     }
@@ -71,7 +71,7 @@ public class BulkReverseGeocodingJob implements Job {
 
         for (SignificantPlace place : places) {
             try {
-                reverseGeocodingListener.geocodePlace(user, place, null, true);
+                reverseGeocodingJob.geocodePlace(user, place, null, true);
             } catch (Exception e) {
                 logger.error("Error during reverse geocoding for place ID: {}", place.getId(), e);
             }

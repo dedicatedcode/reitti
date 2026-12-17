@@ -13,7 +13,6 @@ import com.dedicatedcode.reitti.service.*;
 import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingJob;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeServiceManager;
-import com.dedicatedcode.reitti.service.geocoding.ReverseGeocodingListener;
 import com.dedicatedcode.reitti.service.jobs.JobSchedulingService;
 import com.dedicatedcode.reitti.service.jobs.JobType;
 import org.locationtech.jts.geom.Coordinate;
