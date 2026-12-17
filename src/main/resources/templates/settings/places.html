@@ -110,19 +110,19 @@
                         </button>
                     </div>
                     <div class="action-card">
-                        <h4 th:text="#{geocoding.clear.title}">Clear and Re-geocode All</h4>
-                        <p th:text="#{geocoding.clear.description}">Clear all existing geocoding data and re-process all
-                            significant places</p>
+                        <h4 th:text="#{geocoding.clear.title}">Re-geocode All</h4>
+                        <p th:text="#{geocoding.clear.description}">Request new geocoding data for all significant
+                            places</p>
                         <div class="alert alert-warning">
-                            <strong><span th:text="#{label.warning}">Warning:</span></strong> <span th:text="#{geocoding.clear.warning}">This will clear all existing address information and re-geocode all places</span>
+                            <strong><span th:text="#{label.warning}">Warning:</span></strong> <span th:text="#{geocoding.clear.warning}">Existing address information and custom overrides are kept and only replaced when a geocoder returns a result.</span>
                         </div>
-                        <button class="btn btn-danger"
+                        <button class="btn"
                                 th:hx-get="@{/settings/places/clear-and-rerun-dialog(page=${currentPage}, search=${search})}"
                                 hx-target="#clear-geocode-dialog-body"
                                 hx-swap="innerHTML"
                                 hx-on::after-request="if(event.detail.successful) openClearGeocodeDialog()"
                                 hx-indicator="#clear-re-geocode-spinner">
-                            <span class="button-text" th:text="#{geocoding.clear.button}">Clear and Re-geocode</span>
+                            <span class="button-text" th:text="#{geocoding.clear.button}">Re-geocode All</span>
                             <span id="clear-re-geocode-spinner" class="htmx-indicator"><i class="lni lni-is-spinning lni-spinner-2-sacle"></i></span>
                         </button>
                     </div>
@@ -136,7 +136,7 @@
     <div class="reitti-dialog-backdrop" onclick="closeClearGeocodeDialog()"></div>
     <div class="reitti-dialog-card">
         <div class="reitti-dialog-head">
-            <h3 th:text="#{geocoding.clear.dialog.title}">Clear and Re-geocode All?</h3>
+            <h3 th:text="#{geocoding.clear.dialog.title}">Re-geocode All?</h3>
             <button type="button" class="reitti-dialog-close" aria-label="Close" onclick="closeClearGeocodeDialog()">&times;</button>
         </div>
         <div class="reitti-dialog-body" id="clear-geocode-dialog-body"></div>

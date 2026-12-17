@@ -13,7 +13,7 @@ import com.dedicatedcode.reitti.service.MetadataOverrideService;
 import com.dedicatedcode.reitti.service.TimelinePointService;
 import com.dedicatedcode.reitti.service.UserNotificationService;
 import com.dedicatedcode.reitti.service.VisitDetectionParametersService;
-import com.dedicatedcode.reitti.service.geocoding.ReverseGeocodingListener;
+import com.dedicatedcode.reitti.service.geocoding.ReverseGeocodingJob;
 import com.dedicatedcode.reitti.service.jobs.JobSchedulingService;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -92,7 +92,7 @@ public class UnifiedLocationProcessingService {
             VisitSuppressionService visitSuppressionService,
             PointReaderWriter pointReaderWriter,
             JobSchedulingService jobScheduler,
-            @Qualifier("reverseGeocodingJob") JobDetail reverseGeocodingTask,
+            @Qualifier("reverseGeocodingJobDetail") JobDetail reverseGeocodingTask,
             @Value("${reitti.processing.max-trip-duration-hours}") int maxTripDurationInHours,
             @Value("${reitti.processing.max-untracked-merge-gap-hours}") int maxUntrackedMergeGapHours) {
         this.userJdbcService = userJdbcService;
@@ -922,7 +922,7 @@ public class UnifiedLocationProcessingService {
     }
 
     private void publishSignificantPlaceCreatedEvent(User user, SignificantPlace place, String previewId, String traceId, UUID parentJobId) {
-        ReverseGeocodingListener.TaskData event = new ReverseGeocodingListener.TaskData(
+        ReverseGeocodingJob.TaskData event = new ReverseGeocodingJob.TaskData(
                 user.getUsername(),
                 previewId,
                 place.getId(),
