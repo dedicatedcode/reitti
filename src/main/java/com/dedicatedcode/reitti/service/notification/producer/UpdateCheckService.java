@@ -30,9 +30,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Periodically asks GitHub for the latest release and notifies the administrators when a newer
- * version than the running one is available. The last announced version is persisted so a restart
- * does not announce the same release twice.
+ * Periodically asks for the latest release and notifies the administrators when a newer
+ * version than the running one is available. The latest version is read from a small static
+ * manifest ({@code version.json}) served from the project domain, which is not subject to the
+ * GitHub API rate limits and can be updated or rolled back without touching a release. The
+ * last announced version is persisted so a restart does not announce the same release twice.
  */
 @Component
 @ConditionalOnProperty(name = "reitti.notifications.update-check.enabled", havingValue = "true", matchIfMissing = true)
@@ -55,7 +57,7 @@ public class UpdateCheckService {
                               UserJdbcService userJdbcService,
                               NotificationService notificationService,
                               ObjectMapper objectMapper,
-                              @Value("${reitti.notifications.update-check.url:https://api.github.com/repos/dedicatedcode/reitti/releases/latest}") String releaseUrl) {
+                              @Value("${reitti.notifications.update-check.url:https://static.reitti.dev/version.json}") String releaseUrl) {
         this.restTemplate = restTemplate;
         this.versionService = versionService;
         this.propertyService = propertyService;
@@ -120,7 +122,7 @@ public class UpdateCheckService {
             }
             return Optional.of(tag.trim());
         } catch (Exception e) {
-            log.debug("Could not fetch latest release: {}", e.getMessage());
+            log.debug("Could not fetch latest version manifest: {}", e.getMessage());
             return Optional.empty();
         }
     }

@@ -1,0 +1,71 @@
+---
+name: "Publish version file"
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (e.g. v3.5.0). Leave empty to use the latest GitHub release."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: "Publish version.json to static.reitti.dev"
+    runs-on: "ubuntu-latest"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Determine version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            if [ "${{ github.event.release.prerelease }}" = "true" ]; then
+              echo "Skipping prerelease ${{ github.event.release.tag_name }}; stable versions only"
+              echo "tag=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            TAG="${{ inputs.version }}"
+            if [ -z "$TAG" ]; then
+              TAG="$(gh api repos/${{ github.repository }}/releases/latest --jq .tag_name)"
+            fi
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate version.json
+        if: steps.version.outputs.tag != ''
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${TAG#v}"
+          jq -n \
+            --arg tag "$TAG" \
+            --arg version "$VERSION" \
+            --arg url "https://github.com/${{ github.repository }}/releases/tag/$TAG" \
+            --arg published_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{ tag_name: $tag, version: $version, release_url: $url, published_at: $published_at }' \
+            > version.json
+          cat version.json
+
+      - name: Upload to Cloudflare R2
+        if: steps.version.outputs.tag != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          aws s3 cp version.json \
+            "s3://${{ secrets.R2_BUCKET_NAME }}/version.json" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=300" \
+            --region auto
