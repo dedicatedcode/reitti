@@ -5,9 +5,14 @@ import com.dedicatedcode.reitti.model.Page;
 import com.dedicatedcode.reitti.model.PageRequest;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
+import com.dedicatedcode.reitti.repository.GeocodingResponseJdbcService;
+import com.dedicatedcode.reitti.repository.PlaceHistoryJdbcService;
 import com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService;
+import com.dedicatedcode.reitti.repository.SignificantPlaceOverrideJdbcService;
+import com.dedicatedcode.reitti.service.statistics.StatisticsDataVersionService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -15,11 +20,33 @@ import java.time.Instant;
 public class PlaceService {
 
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
+    private final PlaceHistoryJdbcService placeHistoryJdbcService;
+    private final SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
+    private final GeocodingResponseJdbcService geocodingResponseJdbcService;
+    private final StatisticsDataVersionService statisticsDataVersionService;
     private final JdbcTemplate jdbcTemplate;
 
-    public PlaceService(SignificantPlaceJdbcService significantPlaceJdbcService, JdbcTemplate jdbcTemplate) {
+    public PlaceService(SignificantPlaceJdbcService significantPlaceJdbcService,
+                        PlaceHistoryJdbcService placeHistoryJdbcService,
+                        SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
+                        GeocodingResponseJdbcService geocodingResponseJdbcService,
+                        StatisticsDataVersionService statisticsDataVersionService,
+                        JdbcTemplate jdbcTemplate) {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
+        this.placeHistoryJdbcService = placeHistoryJdbcService;
+        this.significantPlaceOverrideJdbcService = significantPlaceOverrideJdbcService;
+        this.geocodingResponseJdbcService = geocodingResponseJdbcService;
+        this.statisticsDataVersionService = statisticsDataVersionService;
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Transactional
+    public void clearGeocodingDataForUser(User user) {
+        placeHistoryJdbcService.deleteAllForUser(user);
+        significantPlaceOverrideJdbcService.deleteForUser(user);
+        geocodingResponseJdbcService.deleteAllForUser(user);
+        significantPlaceJdbcService.resetGeocodingForUser(user);
+        statisticsDataVersionService.bump(user.getId());
     }
 
     public Page<SignificantPlace> getPlacesForUser(User user, PageRequest pageable, String search) {

@@ -69,6 +69,23 @@
                     </div>
 
                     <div class="action-card" style="margin-top: 15px;">
+                        <h3 th:text="#{data.clear.geocoding.title}">Clear Geocoding Data and Re-geocode</h3>
+                        <p th:text="#{data.clear.geocoding.description}">Permanently delete all stored geocoding data, place history, and custom overrides for your significant places, then schedule a complete reverse geocoding run.</p>
+                        <div class="alert alert-warning">
+                            <strong>⚠️ <span th:text="#{label.warning}">Warning:</span></strong> <span th:text="#{data.clear.geocoding.warning}">This will permanently delete all stored addresses, place history, and all custom overrides (including manually edited place names and categories). This cannot be undone.</span>
+                        </div>
+                        <button class="btn btn-danger"
+                                th:hx-get="@{/settings/manage-data/clear-geocoding-dialog}"
+                                hx-target="#clear-geocoding-dialog-body"
+                                hx-swap="innerHTML"
+                                hx-on::after-request="if(event.detail.successful) openClearGeocodingDialog()"
+                                hx-indicator="#clear-geocoding-spinner">
+                            <span class="button-text" th:text="#{data.clear.geocoding.button}">Clear and Re-geocode</span>
+                            <span id="clear-geocoding-spinner" class="htmx-indicator"><i class="lni lni-is-spinning lni-spinner-2-sacle"></i></span>
+                        </button>
+                    </div>
+
+                    <div class="action-card" style="margin-top: 15px;">
                         <h3 th:text="#{data.remove.all.title}">Remove All Data</h3>
                         <p th:text="#{data.remove.all.description}">Remove all data except significant places. This will permanently delete all raw location points, visits, trips, and processed visits while preserving your significant places.</p>
                         <!-- Verification UI -->
@@ -118,8 +135,36 @@
 
     </div>
 </div>
+
+<div id="clear-geocoding-dialog" class="reitti-dialog" role="dialog" aria-hidden="true">
+    <div class="reitti-dialog-backdrop" onclick="closeClearGeocodingDialog()"></div>
+    <div class="reitti-dialog-card">
+        <div class="reitti-dialog-head">
+            <h3 th:text="#{data.clear.geocoding.dialog.title}">Clear All Geocoding Data and Overrides?</h3>
+            <button type="button" class="reitti-dialog-close" aria-label="Close" onclick="closeClearGeocodingDialog()">&times;</button>
+        </div>
+        <div class="reitti-dialog-body" id="clear-geocoding-dialog-body"></div>
+    </div>
+</div>
+
 <script th:inline="javascript">
     window.userSettings = /*[[${userSettings}]]*/ {}
+
+    function openClearGeocodingDialog() {
+        document.getElementById('clear-geocoding-dialog').classList.add('open');
+    }
+
+    function closeClearGeocodingDialog() {
+        document.getElementById('clear-geocoding-dialog').classList.remove('open');
+        document.getElementById('clear-geocoding-dialog-body').innerHTML = '';
+    }
+
+    document.addEventListener('keydown', function (e) {
+        const dialog = document.getElementById('clear-geocoding-dialog');
+        if (e.key === 'Escape' && dialog && dialog.classList.contains('open')) {
+            closeClearGeocodingDialog();
+        }
+    });
 
     function checkDeleteVerification() {
         const input = document.getElementById('delete-verification-input');
