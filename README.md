@@ -72,6 +72,39 @@ You are no longer locked into a single look. Reitti lets you fully customize how
 
 > See the [Map Styles Guide](https://www.dedicatedcode.com/projects/reitti/5.0/configurations/map-styles/) for details.
 
+### Map Extensions
+
+Extend Reitti's map with custom layers without modifying Reitti itself. An extension is just a JSON manifest pointing to
+one or more HTTP endpoints:
+
+- **Static & live polling layers** – Render paths, polygons, icons, bitmaps, or 3D models with deck.gl using JSON,
+  GeoJSON, GPX, or image payloads — including viewport-aware polling and smooth animation between updates.
+- **Proxied server-side** – Reitti fetches, validates, and caches extension data on the server, so bearer tokens never
+  reach the browser and no CORS configuration is required.
+- **Per-user toggles** – Admins register extensions once; each user chooses which layers to display from the map's
+  **Extension Layers** control.
+- **First-party extensions** – Ready-to-run services in
+  [reitti-addons](https://github.com/dedicatedcode/reitti-addons), such as live public transit vehicles and
+  time-windowed GPX/GeoJSON event overlays.
+
+> See the [Map Extensions Guide](https://www.dedicatedcode.com/projects/reitti/latest/map-extensions/) for details and
+> authoring docs.
+
+### Historical Reverse Geocoding
+
+Places change over time — cafés close, shops get renamed, and buildings change purpose. Standard reverse geocoders only
+tell you what is at an address *today*, which rewrites your past trips.
+
+- **Time-accurate place names** – Powered by [Paikka](https://www.dedicatedcode.com/projects/paikka/) with OpenStreetMap
+  edit history, Reitti shows a place with the name, category, and address it actually had **when you visited it**.
+- **Clean timelines** – Consecutive OSM edits with the same name and category are consolidated automatically, while real
+  changes (like a restaurant turning into a bakery) are preserved as distinct periods.
+- **Works out of the box** – Enabled by default against Paikka and degrades gracefully when a geocoder has no history
+  data.
+
+> See the [Reverse Geocoding Guide](https://www.dedicatedcode.com/projects/reitti/latest/configurations/reverse-geocoding/#historical-place-names)
+> for details.
+
 ### Photos
 
 ![Photo Integration](.github/screenshots/main.png)
