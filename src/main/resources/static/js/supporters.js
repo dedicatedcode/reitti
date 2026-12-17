@@ -24,6 +24,24 @@
         const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const t = window.t || (k => k);
 
+        function esc(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeUrl(value) {
+            if (typeof value !== 'string' || !value.trim()) return null;
+            try {
+                const parsed = new URL(value);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+            } catch (e) { /* not an absolute URL */ }
+            return null;
+        }
+
         const TIERS = ['waypoint', 'cartographer', 'atlas', 'contributor'];
         const tierSlug = tier => ((tier || '').trim().toLowerCase());
         function tierLabel(person) {
@@ -174,13 +192,14 @@
             const tier = tierSlug(person.tier);
             el.className = 'avatar-marker' + (opts.small ? ' small' : '') + (opts.dashed ? ' dashed' : '')
                 + (TIERS.includes(tier) ? ' tier-' + tier : '');
-            if (person.avatarUrl) {
+            const avatarSrc = safeUrl(person.avatarUrl);
+            if (avatarSrc) {
                 const img = document.createElement('img');
                 img.className = 'avatar-marker-img';
                 img.alt = '';
                 img.loading = 'lazy';
                 img.addEventListener('error', () => img.remove(), { once: true });
-                img.src = person.avatarUrl;
+                img.src = avatarSrc;
                 el.appendChild(img);
             } else {
                 const span = document.createElement('span');
@@ -468,29 +487,37 @@
 
             const inOrbit = rec.inOrbit;
             const note = p.note
-                ? `<p class="supporters-card-note">“${p.note}”</p>`
+                ? `<p class="supporters-card-note">“${esc(p.note)}”</p>`
                 : `<p class="supporters-card-note soft">${rec.inContributorOrbit
-                    ? t('supporters.noshare.contributor')
-                    : t('supporters.noshare.support')}</p>`;
-            const links = (p.links || []).map(l =>
-                `<a href="${l.url}" target="_blank" rel="noopener noreferrer">${l.label} ↗</a>`).join('');
+                    ? esc(t('supporters.noshare.contributor'))
+                    : esc(t('supporters.noshare.support'))}</p>`;
+            const links = (p.links || [])
+                .map(l => {
+                    const url = safeUrl(l && l.url);
+                    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || '')} ↗</a>` : null;
+                })
+                .filter(Boolean)
+                .join('');
+            const cardAvatar = safeUrl(p.avatarUrl);
+            const tierSlugName = tierSlug(p.tier);
+            const tierClass = TIERS.includes(tierSlugName) ? ' tier-' + tierSlugName : '';
 
             card.innerHTML = `
                 <button class="supporters-card-close" aria-label="Close">✕</button>
                 <div class="supporters-card-head">
-                    ${p.avatarUrl
-                    ? `<span class="supporters-card-avatar"><img src="${p.avatarUrl}" alt="" onerror="this.remove()"></span>`
-                    : `<span class="supporters-card-avatar initials">${p.initials || ''}</span>`}
+                    ${cardAvatar
+                    ? `<span class="supporters-card-avatar"><img src="${esc(cardAvatar)}" alt="" onerror="this.remove()"></span>`
+                    : `<span class="supporters-card-avatar initials">${esc(p.initials || '')}</span>`}
                     <div>
                         <h2></h2>
-                        <p class="supporters-card-loc">${inOrbit ? t('supporters.inorbit') : `${p.city} · ${p.country}`}</p>
+                        <p class="supporters-card-loc">${inOrbit ? esc(t('supporters.inorbit')) : `${esc(p.city)} · ${esc(p.country)}`}</p>
                     </div>
                 </div>
-                ${p.since ? `<span class="supporters-card-since">${t('supporters.since')} ${p.since}</span>` : ''}
-                ${tierLabel(p) ? `<span class="supporters-card-tier ${TIERS.includes(tierSlug(p.tier)) ? 'tier-' + tierSlug(p.tier) : ''}">${tierLabel(p)}</span>` : ''}
+                ${p.since ? `<span class="supporters-card-since">${esc(t('supporters.since'))} ${esc(p.since)}</span>` : ''}
+                ${tierLabel(p) ? `<span class="supporters-card-tier${tierClass}">${esc(tierLabel(p))}</span>` : ''}
                 ${note}
                 ${links ? `<div class="supporters-card-links">${links}</div>` : ''}
-                <p class="supporters-card-foot">${t('supporters.thanks')}, ${p.name.split(' ')[0]}</p>`;
+                <p class="supporters-card-foot">${esc(t('supporters.thanks'))}, ${esc((p.name || '').split(' ')[0] || '')}</p>`;
             card.querySelector('h2').textContent = p.name;
             card.querySelector('.supporters-card-close').addEventListener('click', closeCard);
 

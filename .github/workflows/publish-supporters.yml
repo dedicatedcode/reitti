@@ -1,0 +1,38 @@
+---
+name: "Publish supporters file"
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - src/main/resources/supporters.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: "Publish supporters.json to static.reitti.dev"
+    runs-on: "ubuntu-latest"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate supporters.json
+        run: |
+          jq -e 'type == "object" and (.supporters | type == "array") and (.contributors | type == "array")' \
+            src/main/resources/supporters.json > /dev/null
+
+      - name: Upload to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          aws s3 cp src/main/resources/supporters.json \
+            "s3://${{ secrets.R2_BUCKET_NAME }}/supporters.json" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type "application/json" \
+            --cache-control "public, max-age=300" \
+            --region auto

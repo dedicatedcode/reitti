@@ -13,8 +13,8 @@
       "country": "Netherlands",
       "links": [
         {
-          "label": "Mastadon",
-          "url": "@randy@mastodon.rmict.nl"
+          "label": "Mastodon",
+          "url": "https://mastodon.rmict.nl/@randy"
         },
         {
           "label": "GitHub",
