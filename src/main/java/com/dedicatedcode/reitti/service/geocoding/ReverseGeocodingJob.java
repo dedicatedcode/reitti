@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Component
-public class ReverseGeocodingListener implements Job {
-    private static final Logger logger = LoggerFactory.getLogger(ReverseGeocodingListener.class);
+public class ReverseGeocodingJob implements Job {
+    private static final Logger logger = LoggerFactory.getLogger(ReverseGeocodingJob.class);
 
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
     private final PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService;
@@ -35,12 +35,12 @@ public class ReverseGeocodingListener implements Job {
     private final JobMetadataRepository jobMetadataRepository;
 
     @Autowired
-    public ReverseGeocodingListener(SignificantPlaceJdbcService significantPlaceJdbcService,
-                                    PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService,
-                                    GeocodeServiceManager geocodeServiceManager, SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
-                                    PlaceHistoryService placeHistoryService,
-                                    UserNotificationService userNotificationService, UserJdbcService userJdbcService,
-                                    JobMetadataRepository jobMetadataRepository) {
+    public ReverseGeocodingJob(SignificantPlaceJdbcService significantPlaceJdbcService,
+                               PreviewSignificantPlaceJdbcService previewSignificantPlaceJdbcService,
+                               GeocodeServiceManager geocodeServiceManager, SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
+                               PlaceHistoryService placeHistoryService,
+                               UserNotificationService userNotificationService, UserJdbcService userJdbcService,
+                               JobMetadataRepository jobMetadataRepository) {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
         this.previewSignificantPlaceJdbcService = previewSignificantPlaceJdbcService;
         this.geocodeServiceManager = geocodeServiceManager;
