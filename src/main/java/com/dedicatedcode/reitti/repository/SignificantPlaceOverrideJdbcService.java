@@ -108,6 +108,7 @@ public class SignificantPlaceOverrideJdbcService {
         this.jdbcTemplate.update("DELETE FROM significant_places_overrides WHERE user_id = ? AND ST_DWithin(geom, ST_GeomFromText(?, '4326'), ?)", user.getId(), pointReaderWriter.write(point), meterInDegrees);
     }
 
+    @CacheEvict(cacheNames = "significant-places", allEntries = true)
     public void deleteForUser(User user) {
         this.jdbcTemplate.update("DELETE FROM significant_places_overrides WHERE user_id = ?", user.getId());
     }

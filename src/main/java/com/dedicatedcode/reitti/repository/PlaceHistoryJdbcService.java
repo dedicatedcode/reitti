@@ -2,6 +2,7 @@ package com.dedicatedcode.reitti.repository;
 
 import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
+import com.dedicatedcode.reitti.model.security.User;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -148,6 +149,14 @@ public class PlaceHistoryJdbcService {
     @CacheEvict(cacheNames = "significant-places", key = "#placeId")
     public void deleteOsmEntries(Long placeId) {
         jdbcTemplate.update("DELETE FROM significant_place_history WHERE place_id = ? AND source = 'OSM'", placeId);
+    }
+
+    @CacheEvict(cacheNames = "significant-places", allEntries = true)
+    public void deleteAllForUser(User user) {
+        jdbcTemplate.update("""
+                DELETE FROM significant_place_history
+                WHERE place_id IN (SELECT id FROM significant_places WHERE user_id = ?)
+                """, user.getId());
     }
 
     @CacheEvict(cacheNames = "significant-places", key = "#placeId")

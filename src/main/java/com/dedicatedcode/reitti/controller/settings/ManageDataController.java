@@ -5,6 +5,8 @@ import com.dedicatedcode.reitti.model.UserType;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.*;
 import com.dedicatedcode.reitti.service.I18nService;
+import com.dedicatedcode.reitti.service.PlaceService;
+import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingJob;
 import com.dedicatedcode.reitti.service.jobs.JobSchedulingService;
 import com.dedicatedcode.reitti.service.jobs.JobType;
 import com.dedicatedcode.reitti.service.processing.ProcessingPipelineTask;
@@ -27,8 +29,11 @@ public class ManageDataController {
     private final TripJdbcService tripJdbcService;
     private final ProcessedVisitJdbcService processedVisitJdbcService;
     private final JobDetail processingTask;
+    private final JobDetail bulkReverseGeocodingTask;
     private final RawLocationPointJdbcService rawLocationPointJdbcService;
     private final UserSettingsJdbcService userSettingsJdbcService;
+    private final SignificantPlaceJdbcService significantPlaceJdbcService;
+    private final PlaceService placeService;
     private final I18nService i18n;
     private final JobSchedulingService jobScheduler;
     private final SourceLocationPointJdbcService sourceLocationPointJdbcService;
@@ -38,8 +43,11 @@ public class ManageDataController {
                                 TripJdbcService tripJdbcService,
                                 ProcessedVisitJdbcService processedVisitJdbcService,
                                 @Qualifier("processingPipelineJob") JobDetail processingPipelineTask,
+                                @Qualifier("bulkReverseGeocodingJobDetail") JobDetail bulkReverseGeocodingTask,
                                 RawLocationPointJdbcService rawLocationPointJdbcService,
                                 UserSettingsJdbcService userSettingsJdbcService,
+                                SignificantPlaceJdbcService significantPlaceJdbcService,
+                                PlaceService placeService,
                                 I18nService i18nService,
                                 JobSchedulingService jobScheduler,
                                 SourceLocationPointJdbcService sourceLocationPointJdbcService) {
@@ -48,8 +56,11 @@ public class ManageDataController {
         this.tripJdbcService = tripJdbcService;
         this.processedVisitJdbcService = processedVisitJdbcService;
         this.processingTask = processingPipelineTask;
+        this.bulkReverseGeocodingTask = bulkReverseGeocodingTask;
         this.rawLocationPointJdbcService = rawLocationPointJdbcService;
         this.userSettingsJdbcService = userSettingsJdbcService;
+        this.significantPlaceJdbcService = significantPlaceJdbcService;
+        this.placeService = placeService;
         this.i18n = i18nService;
         this.jobScheduler = jobScheduler;
         this.sourceLocationPointJdbcService = sourceLocationPointJdbcService;
@@ -128,6 +139,47 @@ public class ManageDataController {
             model.addAttribute("successMessage", i18n.translate("data.clear.reprocess.success"));
         } catch (Exception e) {
             model.addAttribute("errorMessage", i18n.translate("data.clear.reprocess.error", e.getMessage()));
+        }
+
+        return "settings/manage-data :: manage-data-content";
+    }
+
+    @GetMapping("/settings/manage-data/clear-geocoding-dialog")
+    public String getClearGeocodingDialog(@AuthenticationPrincipal User user, Model model) {
+        if (!dataManagementEnabled) {
+            throw new RuntimeException("Data management is not enabled");
+        }
+        model.addAttribute("placeCount", significantPlaceJdbcService.findAllByUser(user).size());
+        return "settings/fragments/geocoding :: clear-geocoding-dialog";
+    }
+
+    @PostMapping("/settings/manage-data/clear-and-regeocode")
+    public String clearAndRegeocode(@AuthenticationPrincipal User user, Model model, HttpServletRequest request) {
+        if (!dataManagementEnabled) {
+            throw new RuntimeException("Data management is not enabled");
+        }
+
+        try {
+            int placeCount = significantPlaceJdbcService.findAllByUser(user).size();
+            placeService.clearGeocodingDataForUser(user);
+            if (placeCount == 0) {
+                model.addAttribute("successMessage", i18n.translate("geocoding.no.places"));
+            } else {
+                BulkReverseGeocodingJob.TaskData event = new BulkReverseGeocodingJob.TaskData(user.getUsername(), false);
+                this.jobScheduler.enqueueTask(bulkReverseGeocodingTask, event,
+                                              JobSchedulingService.Metadata.builder()
+                                                      .user(user)
+                                                      .friendlyName("Clear and re-geocode all places")
+                                                      .jobType(JobType.REVERSE_GEOCODE).build());
+                model.addAttribute("successMessage", i18n.translate("data.clear.geocoding.success", placeCount));
+            }
+        } catch (Exception e) {
+            model.addAttribute("errorMessage", i18n.translate("data.clear.geocoding.error", e.getMessage()));
+        }
+
+        model.addAttribute("deleteAllRequiresVerification", deleteAllHostnameVerificationEnabled);
+        if (deleteAllHostnameVerificationEnabled) {
+            model.addAttribute("serverHostname", request.getServerName());
         }
 
         return "settings/manage-data :: manage-data-content";
