@@ -162,5 +162,35 @@
                 th:text="#{form.cancel}">Cancel</button>
     </div>
 </div>
+
+<div th:fragment="clear-geocoding-dialog">
+    <p th:text="#{data.clear.geocoding.dialog.description(${placeCount})}">This will permanently delete all stored
+        geocoding data, place history, and custom overrides for all places, then request new geocoding data.</p>
+    <div class="alert alert-danger">
+        <strong th:text="#{label.warning}">Warning:</strong>
+        <span th:text="#{data.clear.geocoding.dialog.overrides}">All custom overrides and manually edited place names,
+            addresses, and categories will be permanently deleted. This cannot be undone.</span>
+    </div>
+    <div class="alert alert-warning">
+        <span th:text="#{geocoding.clear.dialog.duration}">Re-geocoding all places can take a long time.</span>
+    </div>
+    <div class="alert alert-warning">
+        <span th:text="#{geocoding.clear.dialog.limits}">Depending on your configured geocoding services, this run may
+            hit their request limits or quotas.</span>
+    </div>
+    <div class="form-buttons">
+        <button type="button" class="btn btn-danger"
+                th:hx-post="@{/settings/manage-data/clear-and-regeocode}"
+                hx-target="#manage-data"
+                hx-swap="innerHTML"
+                hx-indicator="#clear-geocoding-confirm-spinner"
+                hx-on::after-request="if(event.detail.successful) closeClearGeocodingDialog()">
+            <span class="button-text" th:text="#{data.clear.geocoding.button}">Clear and Re-geocode</span>
+            <span id="clear-geocoding-confirm-spinner" class="htmx-indicator"><i class="lni lni-is-spinning lni-spinner-2-sacle"></i></span>
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="closeClearGeocodingDialog()"
+                th:text="#{form.cancel}">Cancel</button>
+    </div>
+</div>
 </body>
 </html>

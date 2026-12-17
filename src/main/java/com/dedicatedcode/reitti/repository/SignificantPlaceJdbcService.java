@@ -280,6 +280,22 @@ public class SignificantPlaceJdbcService {
     }
 
     @CacheEvict(cacheNames = "significant-places", allEntries = true)
+    public void resetGeocodingForUser(User user) {
+        this.jdbcTemplate.update("""
+                UPDATE significant_places
+                SET geocoded = false,
+                    type = 'OTHER',
+                    osm_type = NULL,
+                    osm_id = NULL,
+                    osm_version = NULL,
+                    history_status = 'NONE',
+                    history_truncated = false,
+                    history_synced_at = NULL
+                WHERE user_id = ?
+                """, user.getId());
+    }
+
+    @CacheEvict(cacheNames = "significant-places", allEntries = true)
     public void deleteForUser(User user) {
         this.jdbcTemplate.update("DELETE FROM geocoding_response WHERE significant_place_id IN (SELECT id FROM significant_places WHERE user_id = ?)", user.getId());
         this.jdbcTemplate.update("DELETE FROM significant_places WHERE user_id = ?", user.getId());
