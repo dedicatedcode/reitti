@@ -10,7 +10,7 @@ import com.dedicatedcode.reitti.model.geocoding.GeocodingResponse;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.*;
 import com.dedicatedcode.reitti.service.*;
-import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingListener;
+import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingJob;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeResult;
 import com.dedicatedcode.reitti.service.geocoding.GeocodeServiceManager;
 import com.dedicatedcode.reitti.service.geocoding.ReverseGeocodingListener;
@@ -80,7 +80,7 @@ public class PlacesSettingsController {
                                     I18nService i18nService,
                                     PlaceChangeDetectionService placeChangeDetectionService, JobSchedulingService jobSchedulingService,
                                     @Qualifier("polygonUpdateJob") JobDetail locationDataCleanupTask,
-                                    @Qualifier("bulkReverseGeocodingJob") JobDetail bulkReverseGeocodingTask,
+                                    @Qualifier("bulkReverseGeocodingJobDetail") JobDetail bulkReverseGeocodingTask,
                                     @Value("${reitti.data-management.enabled:false}") boolean dataManagementEnabled,
                                     ObjectMapper objectMapper,
                                     SuppressedVisitJdbcService suppressedVisitJdbcService,
@@ -479,7 +479,7 @@ public class PlacesSettingsController {
             if (placesWithoutHistory.isEmpty()) {
                 model.addAttribute("successMessage", i18nService.translate("places.history.load.none"));
             } else {
-                this.jobSchedulingService.enqueueTask(bulkReverseGeocodingTask, BulkReverseGeocodingListener.TaskData.historyOnly(user.getUsername()),
+                this.jobSchedulingService.enqueueTask(bulkReverseGeocodingTask, BulkReverseGeocodingJob.TaskData.historyOnly(user.getUsername()),
                                                       JobSchedulingService.Metadata.builder()
                                                               .user(user)
                                                               .friendlyName("Load place history")
@@ -517,7 +517,7 @@ public class PlacesSettingsController {
             if (nonGeocodedPlaces.isEmpty()) {
                 model.addAttribute("successMessage", i18nService.translate("geocoding.no.places"));
             } else {
-                BulkReverseGeocodingListener.TaskData event = new BulkReverseGeocodingListener.TaskData(user.getUsername(), false);
+                BulkReverseGeocodingJob.TaskData event = new BulkReverseGeocodingJob.TaskData(user.getUsername(), false);
                 this.jobSchedulingService.enqueueTask(bulkReverseGeocodingTask, event,
                                                       JobSchedulingService.Metadata.builder()
                                                               .user(user)
@@ -546,11 +546,11 @@ public class PlacesSettingsController {
             if (allPlaces.isEmpty()) {
                 model.addAttribute("successMessage", i18nService.translate("geocoding.no.places"));
             } else {
-                BulkReverseGeocodingListener.TaskData event = new BulkReverseGeocodingListener.TaskData(user.getUsername(), true);
+                BulkReverseGeocodingJob.TaskData event = new BulkReverseGeocodingJob.TaskData(user.getUsername(), true);
                 this.jobSchedulingService.enqueueTask(bulkReverseGeocodingTask, event,
                                                       JobSchedulingService.Metadata.builder()
                                                               .user(user)
-                                                              .friendlyName("Clear and re-geocode all places")
+                                                              .friendlyName("Re-geocode all places")
                                                               .jobType(JobType.REVERSE_GEOCODE).build());
 
                 model.addAttribute("successMessage", i18nService.translate("geocoding.clear.success", allPlaces.size()));

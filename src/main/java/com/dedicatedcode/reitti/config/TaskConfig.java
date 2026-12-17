@@ -1,7 +1,7 @@
 package com.dedicatedcode.reitti.config;
 
 import com.dedicatedcode.reitti.service.DataCleanupService;
-import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingListener;
+import com.dedicatedcode.reitti.service.geocoding.BulkReverseGeocodingJob;
 import com.dedicatedcode.reitti.service.geocoding.ReverseGeocodingListener;
 import com.dedicatedcode.reitti.service.importer.PromotionJobHandler;
 import com.dedicatedcode.reitti.service.integration.IntervalsIcuHistoricalImportTask;
@@ -33,9 +33,9 @@ public class TaskConfig {
                 .build();
     }
 
-    @Bean("bulkReverseGeocodingJob")
+    @Bean("bulkReverseGeocodingJobDetail")
     public JobDetail bulkReverseGeocodingJobDetail() {
-        return JobBuilder.newJob(BulkReverseGeocodingListener.class)
+        return JobBuilder.newJob(BulkReverseGeocodingJob.class)
                 .withIdentity("bulk-reverse-geocoding-job")
                 .storeDurably()
                 .build();

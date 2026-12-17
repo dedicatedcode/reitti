@@ -4,7 +4,6 @@ import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.JobMetadataRepository;
 import com.dedicatedcode.reitti.repository.SignificantPlaceJdbcService;
-import com.dedicatedcode.reitti.repository.SignificantPlaceOverrideJdbcService;
 import com.dedicatedcode.reitti.repository.UserJdbcService;
 import com.dedicatedcode.reitti.service.JobContext;
 import com.dedicatedcode.reitti.service.PlaceHistoryService;
@@ -23,25 +22,22 @@ import java.util.List;
 import java.util.UUID;
 
 @Component
-public class BulkReverseGeocodingListener implements Job {
-    private static final Logger logger = LoggerFactory.getLogger(BulkReverseGeocodingListener.class);
+public class BulkReverseGeocodingJob implements Job {
+    private static final Logger logger = LoggerFactory.getLogger(BulkReverseGeocodingJob.class);
 
     private final SignificantPlaceJdbcService significantPlaceJdbcService;
-    private final SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
     private final UserJdbcService userJdbcService;
     private final ReverseGeocodingListener reverseGeocodingListener;
     private final PlaceHistoryService placeHistoryService;
     private final JobMetadataRepository jobMetadataRepository;
 
     @Autowired
-    public BulkReverseGeocodingListener(SignificantPlaceJdbcService significantPlaceJdbcService,
-                                        SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService,
-                                        UserJdbcService userJdbcService,
-                                        ReverseGeocodingListener reverseGeocodingListener,
-                                        PlaceHistoryService placeHistoryService,
-                                        JobMetadataRepository jobMetadataRepository) {
+    public BulkReverseGeocodingJob(SignificantPlaceJdbcService significantPlaceJdbcService,
+                                   UserJdbcService userJdbcService,
+                                   ReverseGeocodingListener reverseGeocodingListener,
+                                   PlaceHistoryService placeHistoryService,
+                                   JobMetadataRepository jobMetadataRepository) {
         this.significantPlaceJdbcService = significantPlaceJdbcService;
-        this.significantPlaceOverrideJdbcService = significantPlaceOverrideJdbcService;
         this.userJdbcService = userJdbcService;
         this.reverseGeocodingListener = reverseGeocodingListener;
         this.placeHistoryService = placeHistoryService;
@@ -64,25 +60,12 @@ public class BulkReverseGeocodingListener implements Job {
             return;
         }
 
-        if (event.clearBefore()) {
-            List<SignificantPlace> allPlaces = significantPlaceJdbcService.findAllByUser(user);
-            int clearTotal = allPlaces.size();
-            int clearProcessed = 0;
-            for (SignificantPlace place : allPlaces) {
-                try {
-                    SignificantPlace clearedPlace = place.withGeocoded(false);
-                    significantPlaceOverrideJdbcService.clear(user, clearedPlace);
-                    significantPlaceJdbcService.updatePlaceSettings(user, clearedPlace);
-                } catch (Exception e) {
-                    logger.error("Error during clearing geocoding data for place ID: {}", place.getId(), e);
-                }
-                clearProcessed++;
-                jobMetadataRepository.updateProgress(event.getJobId(), clearProcessed, clearTotal, "Clearing existing addresses ...");
-            }
-        }
-
-        // both modes process all places that currently have no address
-        List<SignificantPlace> places = significantPlaceJdbcService.findNonGeocodedByUser(user);
+        // "Schedule Geocoding" processes the places that have not been geocoded yet, "Re-geocode All"
+        // re-processes every place. Neither mode removes any information: the geocoded flag, address,
+        // history and custom overrides are only ever updated when a geocoder returns a result.
+        List<SignificantPlace> places = event.clearBefore()
+                ? significantPlaceJdbcService.findAllByUser(user)
+                : significantPlaceJdbcService.findNonGeocodedByUser(user);
         int total = places.size();
         int processed = 0;
 

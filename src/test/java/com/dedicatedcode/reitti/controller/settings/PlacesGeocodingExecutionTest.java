@@ -100,7 +100,7 @@ class PlacesGeocodingExecutionTest {
 
         Integer bulkJobs = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM job_meta_data WHERE user_id = ? AND friendly_name = ?",
-                Integer.class, testUser.getId(), "Clear and re-geocode all places");
+                Integer.class, testUser.getId(), "Re-geocode all places");
         Integer manualJobs = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM job_meta_data WHERE user_id = ? AND friendly_name = ?",
                 Integer.class, testUser.getId(), "Manual reverse geocoding");
@@ -110,7 +110,7 @@ class PlacesGeocodingExecutionTest {
     }
 
     @Test
-    void clearAndRerun_AsRegularUser_ShouldOnlyClearOwnPlaces() throws Exception {
+    void reGeocodeAll_AsRegularUser_ShouldOnlyProcessOwnPlaces() throws Exception {
         User testUser = testingService.randomUser();
         SignificantPlace ownPlace = testingService.newSignificantPlace(testUser, 53.3, 9.4, "Own Geocoded");
         placeJdbcService.updatePlaceSettings(testUser, ownPlace.withGeocoded(true));
@@ -121,10 +121,10 @@ class PlacesGeocodingExecutionTest {
                 .andExpect(model().attribute("successMessage", containsString("1 places")))
                 .andExpect(model().attributeDoesNotExist("errorMessage"));
 
-        // the clear and re-geocode happens inside the bulk job, so wait for it to finish
+        // the re-geocoding happens inside the bulk job, so wait for it to finish
         testingService.awaitExpected(db -> db.queryForObject(
                 "SELECT COUNT(*) FROM job_meta_data WHERE user_id = ? AND friendly_name = ? AND status = ?",
-                Integer.class, testUser.getId(), "Clear and re-geocode all places", "COMPLETED") == 1, 30);
+                Integer.class, testUser.getId(), "Re-geocode all places", "COMPLETED") == 1, 30);
 
         SignificantPlace reloaded = placeJdbcService.findById(ownPlace.getId()).orElseThrow();
         assertThat(reloaded.isGeocoded()).isTrue();
@@ -132,7 +132,7 @@ class PlacesGeocodingExecutionTest {
     }
 
     @Test
-    void clearAndRerun_AsRegularUser_ShouldNotClearOtherUsersPlaces() throws Exception {
+    void reGeocodeAll_AsRegularUser_ShouldNotTouchOtherUsersPlaces() throws Exception {
         User testUser = testingService.randomUser();
         User otherUser = testingService.randomUser();
         SignificantPlace otherPlace = testingService.newSignificantPlace(otherUser, 48.5, 11.5, "Other Geocoded");

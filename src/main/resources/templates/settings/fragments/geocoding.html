@@ -138,8 +138,8 @@
 </div>
 
 <div th:fragment="clear-and-rerun-dialog">
-    <p th:text="#{geocoding.clear.dialog.description(${placeCount})}">This will remove the stored address information
-        and request new geocoding data for all places.</p>
+    <p th:text="#{geocoding.clear.dialog.description(${placeCount})}">This will request new geocoding data for all places.
+        Existing address information and custom overrides are only replaced when a geocoder returns a result.</p>
     <div class="alert alert-warning">
         <strong th:text="#{label.warning}">Warning:</strong>
         <span th:text="#{geocoding.clear.dialog.duration}">Re-geocoding all places can take a long time.</span>
@@ -149,13 +149,13 @@
             hit their request limits or quotas.</span>
     </div>
     <div class="form-buttons">
-        <button type="button" class="btn btn-danger"
+        <button type="button" class="btn"
                 th:hx-post="@{/settings/places/clear-and-rerun(page=${page}, search=${search})}"
                 hx-target="#places-management"
                 hx-swap="innerHTML"
                 hx-indicator="#clear-re-geocode-confirm-spinner"
                 hx-on::after-request="if(event.detail.successful) closeClearGeocodeDialog()">
-            <span class="button-text" th:text="#{geocoding.clear.button}">Clear and Re-geocode</span>
+            <span class="button-text" th:text="#{geocoding.clear.button}">Re-geocode All</span>
             <span id="clear-re-geocode-confirm-spinner" class="htmx-indicator"><i class="lni lni-is-spinning lni-spinner-2-sacle"></i></span>
         </button>
         <button type="button" class="btn btn-secondary" onclick="closeClearGeocodeDialog()"
