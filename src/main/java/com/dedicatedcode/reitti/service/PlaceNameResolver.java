@@ -78,6 +78,9 @@ public class PlaceNameResolver {
         if (StringUtils.hasText(place.getName())) {
             return place.getName();
         }
+        if (StringUtils.hasText(place.getAddress())) {
+            return place.getAddress();
+        }
         if (StringUtils.hasText(place.getCity())) {
             return place.getCity();
         }

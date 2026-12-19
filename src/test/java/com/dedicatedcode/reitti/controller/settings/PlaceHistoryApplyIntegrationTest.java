@@ -145,6 +145,44 @@ class PlaceHistoryApplyIntegrationTest {
     }
 
     @Test
+    void applyingAResultClearsExistingUserHistoryEntriesAndKeepsPolygon() throws Exception {
+        List<GeoPoint> polygon = List.of(
+                new GeoPoint(52.4995, 13.4175),
+                new GeoPoint(52.4995, 13.4179),
+                new GeoPoint(52.4998, 13.4179),
+                new GeoPoint(52.4998, 13.4175));
+        significantPlaceJdbcService.updatePlaceSettings(user, place.withPolygon(polygon));
+        significantPlaceOverrideJdbcService.insertOverride(user, place.withName("Manual User Name").withPolygon(polygon));
+        placeHistoryJdbcService.insert(PlaceHistoryEntry.openEnded(
+                place.getId(), "Manual User Name", "Old Address", "Lübeck", "de", PlaceHistoryEntry.Source.USER));
+
+        mockMvc.perform(post("/settings/places/{id}/apply-geocode-result", place.getId()).with(csrf()).with(user(user))
+                        .param("name", "Moltkestraße 27")
+                        .param("address", "Moltkestraße 27")
+                        .param("city", "Lübeck")
+                        .param("countryCode", "de")
+                        .param("type", SignificantPlace.PlaceType.OTHER.name()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Moltkestraße 27")));
+
+        List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().source()).isEqualTo(PlaceHistoryEntry.Source.OSM);
+        assertThat(entries.getFirst().name()).isEqualTo("Moltkestraße 27");
+
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+        assertThat(reloaded.getName()).isEqualTo("Moltkestraße 27");
+        assertThat(reloaded.getPolygon()).hasSize(5);
+        assertThat(significantPlaceOverrideJdbcService.findByUserAndPoint(user, reloaded))
+                .isPresent()
+                .get()
+                .satisfies(override -> {
+                    assertThat(override.name()).isNull();
+                    assertThat(override.polygon()).hasSize(5);
+                });
+    }
+
+    @Test
     void geocodingDrawerMarksResultsWithHistory() throws Exception {
         when(geocodeServiceManager.reverseGeocodeAll(any())).thenReturn(Map.of(
                 GeocoderType.PAIKKA, List.of(result("Cem’s Diner Burgerhouse", DINER, 52.49972, 13.41765, 3))));

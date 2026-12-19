@@ -75,7 +75,7 @@ public class PaikkaResultHandler implements ResultHandler{
                     .withBoundary(extractBoundary(best.path("boundary")))
                     .withHistory(
                             readIdentity(best),
-                            PlaceHistoryConsolidator.consolidate(readHistory(best)),
+                            PlaceHistoryConsolidator.consolidate(readHistory(best, label)),
                             historySupported,
                             best.path("history_truncated").asBoolean(false));
         }).filter(Objects::nonNull).toList();
@@ -101,23 +101,31 @@ public class PaikkaResultHandler implements ResultHandler{
         return version;
     }
 
-    private List<PlaceHistoryEntry> readHistory(JsonNode node) {
+    private List<PlaceHistoryEntry> readHistory(JsonNode node, String fallbackLabel) {
         JsonNode history = node.path("history");
         if (!history.isArray() || history.isEmpty()) {
             return List.of();
         }
         List<PlaceHistoryEntry> entries = new ArrayList<>(history.size());
         for (JsonNode entry : history) {
-            String country = entry.path("address").path("country").asText("");
+            JsonNode address = entry.path("address");
+            String country = address.path("country").asText("");
+            String name = readName(entry.path("names"));
+            if (!StringUtils.hasText(name)) {
+                name = readStreetLine(address);
+            }
+            if (!StringUtils.hasText(name) && StringUtils.hasText(fallbackLabel)) {
+                name = fallbackLabel;
+            }
             entries.add(new PlaceHistoryEntry(
                     null,
                     null,
                     readInstant(entry.path("valid_from")),
                     readInstant(entry.path("valid_to")),
-                    readName(entry.path("names")),
+                    name,
                     determinePlaceType(entry.path("type").asText(null), entry.path("subtype").asText(null)),
-                    readAddress(entry.path("address")),
-                    entry.path("address").path("city").asText(null),
+                    readAddress(address),
+                    address.path("city").asText(null),
                     StringUtils.hasText(country) ? country.toLowerCase(Locale.ROOT) : null,
                     entry.path("subtype").asText(null),
                     PlaceHistoryEntry.Source.OSM,
@@ -125,6 +133,16 @@ public class PaikkaResultHandler implements ResultHandler{
                     1L));
         }
         return entries;
+    }
+
+    private String readStreetLine(JsonNode address) {
+        if (!address.isObject()) {
+            return null;
+        }
+        String street = address.path("street").asText("").trim();
+        String houseNumber = address.path("house_number").asText("").trim();
+        String streetLine = (street + " " + houseNumber).trim();
+        return streetLine.isEmpty() ? null : streetLine;
     }
 
     private Instant readInstant(JsonNode node) {
