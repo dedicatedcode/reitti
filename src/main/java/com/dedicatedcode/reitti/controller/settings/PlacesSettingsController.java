@@ -471,7 +471,12 @@ public class PlacesSettingsController {
         place = placeHistoryService.applyResult(user, place.withGeocoded(true), identity,
                 blankToNull(name), blankToNull(address), blankToNull(city), blankToNull(countryCode),
                 history, historySupported, historyTruncated);
-        significantPlaceOverrideJdbcService.clear(user, place);
+        placeHistoryJdbcService.deleteUserEntries(place.getId());
+        if (place.getPolygon() != null && !place.getPolygon().isEmpty()) {
+            significantPlaceOverrideJdbcService.insertPolygonOverride(user, place);
+        } else {
+            significantPlaceOverrideJdbcService.clear(user, place);
+        }
         statisticsDataVersionService.bump(user.getId());
 
         return getEditForm(placeId, returnUrl, user, model);

@@ -206,6 +206,7 @@ class PolygonEditor {
     }
 
     savePolygon() {
+        this.updateSaveButton();
         if (this.onSave) {
             this.onSave();
             return;

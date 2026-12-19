@@ -188,4 +188,38 @@ class PaikkaResultHandlerTest {
         assertNull(results.getFirst().identity());
         assertTrue(results.getFirst().history().isEmpty());
     }
+
+    @Test
+    void fallsBackToStreetAddressWhenHistoryEntryHasNoNames() throws Exception {
+        String json = """
+                {
+                  "metadata": {"historyEnabled": true},
+                  "results": [
+                    {
+                      "id": 42,
+                      "osm_type": "way",
+                      "display_name": "Moltkestraße 27",
+                      "type": "building",
+                      "distance_km": 0.01,
+                      "address": {"street": "Moltkestraße", "house_number": "27", "postcode": "23564", "city": "Lübeck", "country": "DE"},
+                      "hierarchy": [{"level": 2, "name": "Deutschland", "country_code": "DE"}],
+                      "history": [
+                        {"valid_from": "2018-01-01T00:00:00Z", "valid_to": null, "version": 2,
+                         "type": "building",
+                         "names": {},
+                         "address": {"street": "Moltkestraße", "house_number": "27", "postcode": "23564", "city": "Lübeck", "country": "DE"}}
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(json));
+
+        assertFalse(results.isEmpty());
+        assertEquals("Moltkestraße 27", results.getFirst().label());
+        assertEquals(1, results.getFirst().history().size());
+        assertEquals("Moltkestraße 27", results.getFirst().history().getFirst().name());
+        assertEquals("Lübeck", results.getFirst().history().getFirst().city());
+    }
 }
