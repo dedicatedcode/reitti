@@ -51,7 +51,7 @@ public class PlaceHistoryService {
 
     @Transactional
     public boolean refresh(User user, SignificantPlace place) {
-        Optional<GeocodeResult> candidate = resolveCandidate(place, place.getIdentity(), null, null, true);
+        Optional<GeocodeResult> candidate = resolveCandidate(place);
         if (candidate.isEmpty()) {
             return false;
         }
@@ -64,30 +64,37 @@ public class PlaceHistoryService {
     @Transactional
     public SignificantPlace applyResult(User user, SignificantPlace place,
                                         SignificantPlace.PlaceIdentity identity,
-                                        Double latitude, Double longitude,
-                                        String name, String address, String city, String countryCode) {
-        Optional<GeocodeResult> candidate = resolveCandidate(place, identity, latitude, longitude, false);
-        SignificantPlace updated;
-        if (candidate.isPresent()) {
-            replaceOsmHistory(place.getId(), candidate.get());
-            updated = withHistoryState(place, candidate.get());
+                                        String name, String address, String city, String countryCode,
+                                        List<PlaceHistoryEntry> history,
+                                        boolean historySupported, boolean historyTruncated) {
+        List<PlaceHistoryEntry> entries;
+        if (history != null && !history.isEmpty()) {
+            entries = history.stream()
+                    .map(entry -> new PlaceHistoryEntry(null, place.getId(),
+                            entry.validFrom(), entry.validTo(),
+                            entry.name(), entry.type(), entry.address(), entry.city(), entry.countryCode(),
+                            entry.osmSubtype(), PlaceHistoryEntry.Source.OSM, entry.osmVersion(), 1L))
+                    .toList();
         } else {
-            placeHistoryJdbcService.replaceCurrentOsmValues(place.getId(), name, address, city, countryCode);
-            updated = place.withHistoryStatus(SignificantPlace.HistoryStatus.UNSUPPORTED)
-                    .withHistorySyncedAt(Instant.now());
+            entries = List.of(new PlaceHistoryEntry(null, place.getId(), null, null,
+                    name, place.getType(), address, city, countryCode,
+                    null, PlaceHistoryEntry.Source.OSM, null, 1L));
         }
+        placeHistoryJdbcService.replaceOsmEntries(place.getId(), entries);
+
+        SignificantPlace updated = place
+                .withIdentity(identity)
+                .withHistoryStatus(historySupported
+                        ? SignificantPlace.HistoryStatus.OK
+                        : SignificantPlace.HistoryStatus.UNSUPPORTED)
+                .withHistoryTruncated(historyTruncated)
+                .withHistorySyncedAt(Instant.now());
         return significantPlaceJdbcService.updatePlaceSettings(user, updated);
     }
 
-    Optional<GeocodeResult> resolveCandidate(SignificantPlace place, SignificantPlace.PlaceIdentity identity,
-                                             Double latitude, Double longitude, boolean historyOnly) {
-        SignificantPlace query = latitude != null && longitude != null
-                ? SignificantPlace.create(latitude, longitude)
-                : place;
-        List<GeocodeResult> candidates = historyOnly
-                ? geocodeServiceManager.reverseHistoryCandidates(query)
-                : geocodeServiceManager.reverseGeocodeCandidates(query, false);
-        return selectCandidate(candidates, identity != null ? identity : place.getIdentity(), place.getName());
+    Optional<GeocodeResult> resolveCandidate(SignificantPlace place) {
+        List<GeocodeResult> candidates = geocodeServiceManager.reverseHistoryCandidates(place);
+        return selectCandidate(candidates, place.getIdentity(), place.getName());
     }
 
     static Optional<GeocodeResult> selectCandidate(List<GeocodeResult> candidates,
@@ -129,7 +136,7 @@ public class PlaceHistoryService {
     }
 
     @Transactional
-    public void materializeCurrent(User user, SignificantPlace place, String name,
+    public void materializeCurrent(SignificantPlace place, String name,
                                    SignificantPlace.PlaceType type, String address, String city, String countryCode) {
         if (place == null || place.getId() == null) {
             return;
