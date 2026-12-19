@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -25,8 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -47,6 +47,8 @@ class PlaceHistoryApplyIntegrationTest {
     private SignificantPlaceJdbcService significantPlaceJdbcService;
     @Autowired
     private SignificantPlaceOverrideJdbcService significantPlaceOverrideJdbcService;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @MockitoBean
     private GeocodeServiceManager geocodeServiceManager;
@@ -62,11 +64,6 @@ class PlaceHistoryApplyIntegrationTest {
         this.user = testingService.randomUser();
         this.place = testingService.newSignificantPlace(user, 52.499618, 13.417714, "Cem’s Diner Burgerhouse");
         significantPlaceOverrideJdbcService.insertOverride(user, place.withName("Custom Name"));
-
-        when(geocodeServiceManager.reverseGeocodeCandidates(any(), eq(false))).thenReturn(List.of(
-                result("Flip", FLIP, 52.49957, 13.41771, 1),
-                result("Cem’s Diner Burgerhouse", DINER, 52.49972, 13.41765, 3)));
-        when(geocodeServiceManager.reverseGeocode(any(), anyBoolean())).thenReturn(java.util.Optional.empty());
     }
 
     private GeocodeResult result(String label, SignificantPlace.PlaceIdentity identity, double lat, double lon, int periods) {
@@ -76,7 +73,8 @@ class PlaceHistoryApplyIntegrationTest {
                     Instant.parse("201" + i + "-01-01T00:00:00Z"),
                     i + 1 < periods ? Instant.parse("201" + (i + 1) + "-01-01T00:00:00Z") : null,
                     i + 1 < periods ? label + " v" + i : label,
-                    null, "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, (long) i));
+                    SignificantPlace.PlaceType.RESTAURANT,
+                    "Reichenberger Straße 174", "Berlin", "DE", null, PlaceHistoryEntry.Source.OSM, (long) i));
         }
         return new GeocodeResult(label, "Reichenberger Straße", "174", "Berlin", "10999", "Friedrichshain",
                 "DE", SignificantPlace.PlaceType.RESTAURANT)
@@ -85,7 +83,9 @@ class PlaceHistoryApplyIntegrationTest {
     }
 
     @Test
-    void applyingAResultStoresTheHistoryOfThePickedEntity() throws Exception {
+    void applyingAResultStoresTheHistoryOfThePickedEntityWithoutRefetching() throws Exception {
+        GeocodeResult picked = result("Cem’s Diner Burgerhouse", DINER, 52.49972, 13.41765, 3);
+
         mockMvc.perform(post("/settings/places/{id}/apply-geocode-result", place.getId()).with(csrf()).with(user(user))
                         .param("name", "Cem’s Diner Burgerhouse")
                         .param("address", "Reichenberger Straße 174")
@@ -94,11 +94,15 @@ class PlaceHistoryApplyIntegrationTest {
                         .param("type", SignificantPlace.PlaceType.RESTAURANT.name())
                         .param("osmType", "node")
                         .param("osmId", "2")
-                        .param("latitude", "52.49972")
-                        .param("longitude", "13.41765"))
+                        .param("osmVersion", "5")
+                        .param("historySupported", "true")
+                        .param("historyTruncated", "false")
+                        .param("historyJson", objectMapper.writeValueAsString(picked.history())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("place-edit-root")))
                 .andExpect(content().string(containsString("History (3 entries)")));
+
+        verifyNoInteractions(geocodeServiceManager);
 
         List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
         assertThat(entries).hasSize(3);
@@ -108,6 +112,36 @@ class PlaceHistoryApplyIntegrationTest {
         assertThat(reloaded.getIdentity()).isEqualTo(DINER);
         assertThat(reloaded.getHistoryStatus()).isEqualTo(SignificantPlace.HistoryStatus.OK);
         assertThat(reloaded.getType()).isEqualTo(SignificantPlace.PlaceType.RESTAURANT);
+    }
+
+    @Test
+    void applyingAResultWithoutOsmIdentityPersistsSubmittedValuesDirectly() throws Exception {
+        mockMvc.perform(post("/settings/places/{id}/apply-geocode-result", place.getId()).with(csrf()).with(user(user))
+                        .param("name", "Selected Photon Cafe")
+                        .param("address", "Oranienstraße 42")
+                        .param("city", "Berlin")
+                        .param("countryCode", "de")
+                        .param("type", SignificantPlace.PlaceType.CAFE.name()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("place-edit-root")))
+                .andExpect(content().string(containsString("Selected Photon Cafe")));
+
+        verifyNoInteractions(geocodeServiceManager);
+
+        List<PlaceHistoryEntry> entries = placeHistoryJdbcService.findByPlace(place.getId());
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().name()).isEqualTo("Selected Photon Cafe");
+        assertThat(entries.getFirst().address()).isEqualTo("Oranienstraße 42");
+        assertThat(entries.getFirst().city()).isEqualTo("Berlin");
+        assertThat(entries.getFirst().countryCode()).isEqualTo("de");
+        assertThat(entries.getFirst().type()).isEqualTo(SignificantPlace.PlaceType.CAFE);
+
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+        assertThat(reloaded.getName()).isEqualTo("Selected Photon Cafe");
+        assertThat(reloaded.getAddress()).isEqualTo("Oranienstraße 42");
+        assertThat(reloaded.getType()).isEqualTo(SignificantPlace.PlaceType.CAFE);
+        assertThat(reloaded.getIdentity()).isNull();
+        assertThat(reloaded.getHistoryStatus()).isEqualTo(SignificantPlace.HistoryStatus.UNSUPPORTED);
     }
 
     @Test

@@ -101,10 +101,10 @@ public class ReverseGeocodingJob implements Job {
                 }
                 if (previewId == null) {
                     place = significantPlaceJdbcService.updatePlaceSettings(user, place.withGeocoded(true));
-                    if (override.isPresent() && override.get().name() != null && !override.get().name().isBlank()) {
-                        this.placeHistoryService.materializeCurrent(user, place, override.get().name(),
-                                override.get().category(), override.get().address(), override.get().city(),
-                                override.get().countryCode());
+                    if (override.isPresent()) {
+                        this.placeHistoryService.materializeCurrent(place, override.get().name(),
+                                                                    override.get().category(), override.get().address(), override.get().city(),
+                                                                    override.get().countryCode());
                         place = significantPlaceJdbcService.findById(place.getId()).orElse(place);
                     }
                     userNotificationService.placeUpdate(user, place, null);
