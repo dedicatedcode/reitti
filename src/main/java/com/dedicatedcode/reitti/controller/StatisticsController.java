@@ -148,8 +148,8 @@ public class StatisticsController {
         SignificantPlace place = placeJdbcService.findById(placeId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         SignificantPlace updated = placeJdbcService.updatePlaceSettings(user, place.withType(SignificantPlace.PlaceType.HOME));
         placeOverrideJdbcService.insertTypeOverride(user, updated);
-        placeHistoryService.materializeCurrent(user, updated, updated.getName(), updated.getType(),
-                updated.getAddress(), updated.getCity(), updated.getCountryCode());
+        placeHistoryService.materializeCurrent(updated, updated.getName(), updated.getType(),
+                                               updated.getAddress(), updated.getCity(), updated.getCountryCode());
         dataVersionService.bump(user.getId());
         return report(user, period, null, timezone, null, null, model);
     }

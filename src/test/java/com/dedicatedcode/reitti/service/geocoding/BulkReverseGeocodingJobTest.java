@@ -100,4 +100,23 @@ class BulkReverseGeocodingJobTest {
         // custom overrides are preserved (Option A): the override row still exists
         assertThat(significantPlaceOverrideJdbcService.findByUserAndPoint(user, reloaded)).isPresent();
     }
+
+    @Test
+    void reGeocodeAll_WithGeocoderResult_PreservesTypeOnlyOverride() {
+        SignificantPlace place = testingService.newSignificantPlace(user, 53.3, 9.4, "Own Place");
+        significantPlaceJdbcService.updatePlaceSettings(user, place.withType(SignificantPlace.PlaceType.HOME).withGeocoded(true));
+        significantPlaceOverrideJdbcService.insertTypeOverride(user, place.withType(SignificantPlace.PlaceType.HOME));
+
+        when(geocodeServiceManager.reverseGeocode(any(), anyBoolean())).thenReturn(Optional.of(
+                new GeocodeResult("Test Street 1", "Test Street", "1", "Test City", "12345",
+                        "Test District", "DE", SignificantPlace.PlaceType.RESTAURANT)));
+
+        bulkReverseGeocodingJob.execute(new BulkReverseGeocodingJob.TaskData(user.getUsername(), true));
+
+        SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
+        assertThat(reloaded.isGeocoded()).isTrue();
+        assertThat(reloaded.getName()).isEqualTo("Test Street 1");
+        assertThat(reloaded.getAddress()).isEqualTo("Test Street 1, 12345 Test City");
+        assertThat(reloaded.getType()).isEqualTo(SignificantPlace.PlaceType.HOME);
+    }
 }

@@ -139,12 +139,10 @@
 
 <div th:fragment="clear-and-rerun-dialog">
     <p th:text="#{geocoding.clear.dialog.description(${placeCount})}">This will request new geocoding data for all places.
-        Existing address information and custom overrides are only replaced when a geocoder returns a result.</p>
+        Existing address information is only updated when a geocoder returns a result, and custom overrides are preserved and re-applied.</p>
     <div class="alert alert-warning">
         <strong th:text="#{label.warning}">Warning:</strong>
         <span th:text="#{geocoding.clear.dialog.duration}">Re-geocoding all places can take a long time.</span>
-    </div>
-    <div class="alert alert-warning">
         <span th:text="#{geocoding.clear.dialog.limits}">Depending on your configured geocoding services, this run may
             hit their request limits or quotas.</span>
     </div>

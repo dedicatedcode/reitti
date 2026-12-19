@@ -75,7 +75,7 @@ class PlaceNameResolverTest {
     @Test
     void materializedCurrentValuesWinForTheCurrentPeriodOnly() {
         significantPlaceOverrideJdbcService.insertOverride(user, place.withName("Always This Name"));
-        placeHistoryService.materializeCurrent(user, place, "Always This Name", place.getType(), null, null, null);
+        placeHistoryService.materializeCurrent(place, "Always This Name", place.getType(), null, null, null);
 
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
 
@@ -120,7 +120,7 @@ class PlaceNameResolverTest {
         SignificantPlace hotel = significantPlaceJdbcService.updatePlaceSettings(user,
                 significantPlaceJdbcService.findById(place.getId()).orElseThrow()
                         .withType(SignificantPlace.PlaceType.HOTEL));
-        placeHistoryService.materializeCurrent(user, hotel, hotel.getName(), SignificantPlace.PlaceType.HOTEL, null, null, null);
+        placeHistoryService.materializeCurrent(hotel, hotel.getName(), SignificantPlace.PlaceType.HOTEL, null, null, null);
 
         SignificantPlace reloaded = significantPlaceJdbcService.findById(place.getId()).orElseThrow();
 

@@ -885,9 +885,9 @@ public class UnifiedLocationProcessingService {
         if (previewId == null && override.isPresent()) {
             this.significantPlaceOverrideJdbcService.attachToPlace(user, significantPlace);
             PlaceInformationOverride overrideInformation = override.get();
-            this.placeHistoryService.materializeCurrent(user, significantPlace, overrideInformation.name(),
-                    overrideInformation.category(), overrideInformation.address(), overrideInformation.city(),
-                    overrideInformation.countryCode());
+            this.placeHistoryService.materializeCurrent(significantPlace, overrideInformation.name(),
+                                                        overrideInformation.category(), overrideInformation.address(), overrideInformation.city(),
+                                                        overrideInformation.countryCode());
             significantPlace = this.significantPlaceJdbcService.findById(significantPlace.getId()).orElse(significantPlace);
         }
         publishSignificantPlaceCreatedEvent(user, significantPlace, previewId, traceId, parentJobId);

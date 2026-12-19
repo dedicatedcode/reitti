@@ -41,7 +41,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Controller
@@ -386,8 +385,8 @@ public class PlacesSettingsController {
                         .withAddress(blankToNull(address))
                         .withCity(blankToNull(city))
                         .withCountryCode(blankToNull(countryCode)));
-                placeHistoryService.materializeCurrent(user, updatedPlace, blankToNull(name), updatedPlace.getType(),
-                        blankToNull(address), blankToNull(city), blankToNull(countryCode));
+                placeHistoryService.materializeCurrent(updatedPlace, blankToNull(name), updatedPlace.getType(),
+                                                       blankToNull(address), blankToNull(city), blankToNull(countryCode));
                 statisticsDataVersionService.bump(user.getId());
 
                 if (returnUrl != null && !returnUrl.isBlank()) {
@@ -420,9 +419,15 @@ public class PlacesSettingsController {
         try {
             SignificantPlace significantPlace = placeJdbcService.findById(placeId).orElseThrow();
             Map<GeocoderType, List<GeocodeResult>> results = geocodeServiceManager.reverseGeocodeAll(significantPlace);
+            Map<GeocoderType, List<GeocodeResultView>> resultViews = results.entrySet().stream()
+                    .collect(Collectors.toMap(
+                            Map.Entry::getKey,
+                            entry -> entry.getValue().stream()
+                                    .map(result -> new GeocodeResultView(result, serializeHistory(result.history())))
+                                    .toList()));
 
             model.addAttribute("place", convertToPlaceInfo(significantPlace));
-            model.addAttribute("geocodingResults", results);
+            model.addAttribute("geocodingResults", resultViews);
             model.addAttribute("returnUrl", returnUrl);
             model.addAttribute("page", page);
             model.addAttribute("search", search);
@@ -443,8 +448,10 @@ public class PlacesSettingsController {
                                      @RequestParam(required = false) String type,
                                      @RequestParam(required = false) String osmType,
                                      @RequestParam(required = false) Long osmId,
-                                     @RequestParam(required = false) Double latitude,
-                                     @RequestParam(required = false) Double longitude,
+                                     @RequestParam(required = false) Long osmVersion,
+                                     @RequestParam(defaultValue = "false") boolean historySupported,
+                                     @RequestParam(defaultValue = "false") boolean historyTruncated,
+                                     @RequestParam(required = false) String historyJson,
                                      @RequestParam(required = false) String returnUrl,
                                      @AuthenticationPrincipal User user,
                                      Model model) {
@@ -457,11 +464,13 @@ public class PlacesSettingsController {
             }
         }
         SignificantPlace.PlaceIdentity identity = osmId != null && osmType != null && !osmType.isBlank()
-                ? new SignificantPlace.PlaceIdentity(osmType, osmId, null)
+                ? new SignificantPlace.PlaceIdentity(osmType, osmId, osmVersion)
                 : null;
+        List<PlaceHistoryEntry> history = deserializeHistory(historyJson);
 
-        place = placeHistoryService.applyResult(user, place.withGeocoded(true), identity, latitude, longitude,
-                blankToNull(name), blankToNull(address), blankToNull(city), blankToNull(countryCode));
+        place = placeHistoryService.applyResult(user, place.withGeocoded(true), identity,
+                blankToNull(name), blankToNull(address), blankToNull(city), blankToNull(countryCode),
+                history, historySupported, historyTruncated);
         significantPlaceOverrideJdbcService.clear(user, place);
         statisticsDataVersionService.bump(user.getId());
 
@@ -916,6 +925,29 @@ public class PlacesSettingsController {
     public record HistoryEntryView(Long id, String source, String name, SignificantPlace.PlaceType type,
                                    String address, String city, String countryCode, String validFrom,
                                    String validTo, String periodLabel, boolean editable, boolean overridden) {
+    }
+
+    public record GeocodeResultView(GeocodeResult result, String historyJson) {
+    }
+
+    private String serializeHistory(List<PlaceHistoryEntry> history) {
+        if (history == null || history.isEmpty()) {
+            return null;
+        }
+        return objectMapper.writeValueAsString(history);
+    }
+
+    private List<PlaceHistoryEntry> deserializeHistory(String historyJson) {
+        if (historyJson == null || historyJson.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(historyJson,
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, PlaceHistoryEntry.class));
+        } catch (Exception e) {
+            log.warn("Could not deserialize place history JSON, falling back to flat values: {}", e.getMessage());
+            return List.of();
+        }
     }
 
 }
