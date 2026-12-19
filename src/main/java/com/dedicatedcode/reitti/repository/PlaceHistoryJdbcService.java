@@ -142,6 +142,7 @@ public class PlaceHistoryJdbcService {
         jdbcTemplate.update("DELETE FROM significant_place_history WHERE id = ? AND place_id = ? AND source = 'USER'", id, placeId);
     }
 
+    @CacheEvict(cacheNames = "significant-places", key = "#placeId")
     public void deleteUserEntries(Long placeId) {
         jdbcTemplate.update("DELETE FROM significant_place_history WHERE place_id = ? AND source = 'USER'", placeId);
     }

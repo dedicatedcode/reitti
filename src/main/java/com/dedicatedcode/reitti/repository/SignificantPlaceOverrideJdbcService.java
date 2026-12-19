@@ -64,6 +64,11 @@ public class SignificantPlaceOverrideJdbcService {
     }
 
     @CacheEvict(cacheNames = "significant-places", key = "#place.id", condition = "#place.id != null")
+    public void insertPolygonOverride(User user, SignificantPlace place) {
+        insertOverride(user, place, null, null, null, null);
+    }
+
+    @CacheEvict(cacheNames = "significant-places", key = "#place.id", condition = "#place.id != null")
     public void insertTypeOverride(User user, SignificantPlace place) {
         Optional<PlaceInformationOverride> existing = findByUserAndPoint(user, place);
         if (existing.isPresent()) {

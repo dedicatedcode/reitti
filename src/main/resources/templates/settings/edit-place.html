@@ -1475,6 +1475,8 @@
             const place = window.currentPlaceData;
             if (place && place.id !== polygonEditor.placeId) {
                 polygonEditor.setPlace(place, true);
+            } else if (place) {
+                polygonEditor.updateSaveButton();
             }
 
             const returnUrl = currentReturnUrl();
