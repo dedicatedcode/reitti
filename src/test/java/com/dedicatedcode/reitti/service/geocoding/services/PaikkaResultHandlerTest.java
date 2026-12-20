@@ -222,4 +222,110 @@ class PaikkaResultHandlerTest {
         assertEquals("Moltkestraße 27", results.getFirst().history().getFirst().name());
         assertEquals("Lübeck", results.getFirst().history().getFirst().city());
     }
+
+    @Test
+    void prefersCloserBuildingOverDistantAmenity() throws Exception {
+        String json = """
+                {
+                  "query": {"lat": 39.56642069550868, "lon": -104.98566104611733},
+                  "results": [
+                    {
+                      "id": 329402423,
+                      "osm_type": "way",
+                      "display_name": "Waffle House",
+                      "type": "building",
+                      "subtype": "restaurant",
+                      "distance_km": 0.01,
+                      "address": {"street": "East County Line Road", "house_number": "201", "city": "Littleton"},
+                      "boundary": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                          [-104.9856803, 39.5665287],
+                          [-104.9855356, 39.5665287],
+                          [-104.9855402, 39.5663991],
+                          [-104.9856126, 39.5664045],
+                          [-104.9856149, 39.5663865],
+                          [-104.9856873, 39.5663865],
+                          [-104.9856803, 39.5665287]
+                        ]]
+                      }
+                    },
+                    {
+                      "id": 12077677423,
+                      "osm_type": "node",
+                      "display_name": "Haveli Indian Cuisine",
+                      "type": "amenity",
+                      "subtype": "restaurant",
+                      "distance_km": 0.13,
+                      "address": {"street": "East County Line Road", "house_number": "301"}
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(json));
+
+        assertEquals(2, results.size());
+        assertEquals("Waffle House", results.getFirst().label());
+        assertEquals(SignificantPlace.PlaceType.RESTAURANT, results.getFirst().placeType());
+    }
+
+    @Test
+    void prefersContainingPolygonAndPoiTypeWithinSameDistanceBucket() throws Exception {
+        String json = """
+                {
+                  "query": {"lat": 39.56645, "lon": -104.98561},
+                  "results": [
+                    {
+                      "display_name": "East County Line Road 201",
+                      "type": "building",
+                      "subtype": "yes",
+                      "distance_km": 0.01,
+                      "address": {"street": "East County Line Road", "house_number": "201"},
+                      "boundary": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                          [-104.98570, 39.56655],
+                          [-104.98550, 39.56655],
+                          [-104.98550, 39.56635],
+                          [-104.98570, 39.56635],
+                          [-104.98570, 39.56655]
+                        ]]
+                      }
+                    },
+                    {
+                      "display_name": "Nearby Bus Stop",
+                      "type": "public_transport",
+                      "subtype": "platform",
+                      "distance_km": 0.01,
+                      "address": {"street": "East County Line Road"}
+                    },
+                    {
+                      "display_name": "Waffle House",
+                      "type": "amenity",
+                      "subtype": "restaurant",
+                      "distance_km": 0.01,
+                      "address": {"street": "East County Line Road", "house_number": "201"},
+                      "boundary": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                          [-104.98570, 39.56655],
+                          [-104.98550, 39.56655],
+                          [-104.98550, 39.56635],
+                          [-104.98570, 39.56635],
+                          [-104.98570, 39.56655]
+                        ]]
+                      }
+                    }
+                  ]
+                }
+                """;
+
+        List<GeocodeResult> results = handler.handle(mapper.readTree(json));
+
+        assertEquals(3, results.size());
+        assertEquals("Waffle House", results.get(0).label());
+        assertEquals("East County Line Road 201", results.get(1).label());
+        assertEquals("Nearby Bus Stop", results.get(2).label());
+    }
 }
