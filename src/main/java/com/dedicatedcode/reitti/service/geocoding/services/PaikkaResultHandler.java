@@ -1,5 +1,6 @@
 package com.dedicatedcode.reitti.service.geocoding.services;
 
+import com.dedicatedcode.reitti.model.geo.GeoPoint;
 import com.dedicatedcode.reitti.model.geo.PlaceHistoryEntry;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
 import com.dedicatedcode.reitti.model.geocoding.GeocoderType;
@@ -15,6 +16,8 @@ import java.util.*;
 
 @Service
 public class PaikkaResultHandler implements ResultHandler{
+    private static final double DISTANCE_BUCKET_KM = 0.03;
+
     @Override
     public boolean canHandle(GeocoderType type) {
         return type == GeocoderType.PAIKKA;
@@ -29,10 +32,13 @@ public class PaikkaResultHandler implements ResultHandler{
         resultsNode.forEach(resultList::add);
 
         boolean historySupported = root.path("metadata").path("historyEnabled").asBoolean(false);
+        GeoPoint queryPoint = extractQueryPoint(root);
 
         List<JsonNode> results = resultList.stream()
                 .sorted(Comparator.comparing(this::hasValidName, Comparator.reverseOrder())
-                             .thenComparing(this::hasAddress, Comparator.reverseOrder())  // New: prioritize items with addresses
+                             .thenComparingInt(this::distanceBucket)
+                             .thenComparing((JsonNode n) -> containsPoint(n, queryPoint), Comparator.reverseOrder())
+                             .thenComparing(this::hasAddress, Comparator.reverseOrder())
                              .thenComparingInt((JsonNode n) -> getPaikkaTypePriority(n.path("type").asText()))
                              .thenComparingDouble(n -> n.path("distance_km").asDouble()))
                 .toList();
@@ -214,10 +220,47 @@ public class PaikkaResultHandler implements ResultHandler{
                         StringUtils.hasText(addr.path("city").asText()));
     }
 
+    private int distanceBucket(JsonNode node) {
+        double distanceKm = node.path("distance_km").asDouble(Double.MAX_VALUE);
+        return (int) Math.floor(Math.max(0.0, distanceKm) / DISTANCE_BUCKET_KM);
+    }
+
+    private GeoPoint extractQueryPoint(JsonNode root) {
+        JsonNode query = root.path("query");
+        if (query.path("lat").isNumber() && query.path("lon").isNumber()) {
+            return new GeoPoint(query.path("lat").asDouble(), query.path("lon").asDouble());
+        }
+        return null;
+    }
+
+    private boolean containsPoint(JsonNode node, GeoPoint point) {
+        if (point == null) {
+            return false;
+        }
+        List<GeoPoint> polygon = extractBoundary(node.path("boundary"));
+        if (polygon == null || polygon.size() < 3) {
+            return false;
+        }
+        boolean inside = false;
+        double lat = point.latitude();
+        double lon = point.longitude();
+        for (int i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+            double yi = polygon.get(i).latitude();
+            double xi = polygon.get(i).longitude();
+            double yj = polygon.get(j).latitude();
+            double xj = polygon.get(j).longitude();
+            boolean intersects = ((yi > lat) != (yj > lat))
+                    && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+            if (intersects) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
     private int getPaikkaTypePriority(String type) {
         return switch (type) {
-            case "amenity" -> 1;
-            case "tourism" -> 2;
+            case "amenity", "shop", "tourism", "healthcare", "leisure", "office", "craft", "sport" -> 1;
             case "place" -> 3;
             case "building" -> 4;
             default -> 10;
