@@ -97,7 +97,7 @@
           [6.12, 46.13], [5.96, 46.15]
         ]]
       },
-      "minZoom": 14,
+      "minZoom": 15,
       "maxZoom": 22,
       "priority": 100,
       "geometryType": "buildings",
@@ -125,7 +125,7 @@
           [9.74, 53.56]
         ]]
       },
-      "minZoom": 14,
+      "minZoom": 15,
       "maxZoom": 22,
       "priority": 100,
       "geometryType": "buildings",

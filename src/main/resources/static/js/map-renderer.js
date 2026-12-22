@@ -190,6 +190,7 @@ class MapRenderer {
         this._tiles3dFadeRaf = null;
         this._lastEnhancementMoveSync = 0;
         this._lastTiles3dSignature = '';
+        this._lastTiles3dMaterialKey = '';
         this._tiles3dDeckOverlay = null;
         this._tiles3dDeckInterleaved = false;
         this._tiles3dLayers = [];
@@ -2833,7 +2834,7 @@ class MapRenderer {
         } else {
             return rawValue;
         }
-        return ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, targetExpr];
+        return ['interpolate', ['linear'], ['zoom'], 15, 0, 16, targetExpr];
     }
 
     static _scaleWidthExpression(widthProp, factor) {
@@ -2909,6 +2910,7 @@ class MapRenderer {
                 const baseOpacity = typeof origOpacity === 'number' ? origOpacity : 1;
                 this._buildingBaseOpacities.set(layerId, baseOpacity);
 
+                this.map.setLayerZoomRange(layerId, 15, 24);
                 this.map.setPaintProperty(layerId, 'fill-extrusion-vertical-gradient', true);
                 this.map.setPaintProperty(layerId, 'fill-extrusion-opacity-transition', { duration: 0, delay: 0 });
 
@@ -3154,12 +3156,20 @@ class MapRenderer {
             if (!loaded || !this.map || this.viewState.renderSatelliteView !== true) return;
             const bounds = this.map.getBounds();
             const zoom = this.map.getZoom();
-            const active = this.mapEnhancements.getImageryForBounds(
-                [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], zoom);
+            const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+            const active = this.mapEnhancements.getImageryForBounds(bbox, zoom);
             const activeIds = new Set(active.map(ds => ds.id));
 
+            // Retain already-mounted enhancement imagery sources while the viewport still overlaps
+            // their coverage within 4 zoom levels of minZoom so zooming out briefly and back in
+            // reuses MapLibre's warm GPU tile cache without re-fetching.
             for (const datasetId of [...this._enhancementImageryLayers.keys()]) {
-                if (!activeIds.has(datasetId)) {
+                if (activeIds.has(datasetId)) continue;
+                const ds = this.mapEnhancements.getDataset(datasetId);
+                const keepWarm = ds
+                    && zoom >= Math.max(0, (ds.minZoom ?? 0) - 4)
+                    && this.mapEnhancements._coverageIntersectsBounds(ds, bbox[0], bbox[1], bbox[2], bbox[3]);
+                if (!keepWarm) {
                     this._removeEnhancementImageryDataset(datasetId);
                 }
             }
@@ -3168,9 +3178,35 @@ class MapRenderer {
             active.forEach(dataset => {
                 this._ensureEnhancementImageryDataset(dataset);
             });
+
+            // When the entire viewport (center + all 4 corners) is covered by an active regional
+            // orthoimagery dataset, hide the base global satellite layer so MapLibre stops fetching
+            // and compositing ArcGIS tiles underneath (eliminating double-layer ghosting and halving
+            // HTTP requests). Automatically restore it near borders or below minZoom.
+            const [west, south, east, north] = bbox;
+            const center = this.map.getCenter();
+            const fullyCovered = active.some(ds =>
+                this.mapEnhancements.isInsideCoverage(ds, center.lng, center.lat)
+                && this.mapEnhancements.isInsideCoverage(ds, west, south)
+                && this.mapEnhancements.isInsideCoverage(ds, east, south)
+                && this.mapEnhancements.isInsideCoverage(ds, east, north)
+                && this.mapEnhancements.isInsideCoverage(ds, west, north)
+            );
+            this._setBaseSatelliteVisibility(!fullyCovered);
         }).catch(err => {
             console.warn('Enhancement imagery sync failed', err);
         });
+    }
+
+    _setBaseSatelliteVisibility(visible) {
+        const satelliteLayerId = this._getStyleCapabilities().satelliteLayerId;
+        if (!satelliteLayerId || !this.map?.getLayer?.(satelliteLayerId)) return;
+        const targetVis = (visible && this.viewState.renderSatelliteView === true) ? 'visible' : 'none';
+        try {
+            if (this.map.getLayoutProperty(satelliteLayerId, 'visibility') !== targetVis) {
+                this.map.setLayoutProperty(satelliteLayerId, 'visibility', targetVis);
+            }
+        } catch (_) {}
     }
 
     _getEnhancementImageryBeforeId() {
@@ -3222,7 +3258,14 @@ class MapRenderer {
         if (this.map.getLayer(layerId)) return;
         const sourceId = this._enhancementImagerySourceId(dataset.id);
         const before = this._getEnhancementImageryBeforeId();
-        const layer = { id: layerId, type: 'raster', source: sourceId };
+        const layer = {
+            id: layerId,
+            type: 'raster',
+            source: sourceId,
+            paint: {
+                'raster-fade-duration': 0
+            }
+        };
         try {
             if (before && this.map.getLayer(before)) {
                 this.map.addLayer(layer, before);
@@ -3248,6 +3291,7 @@ class MapRenderer {
         for (const datasetId of [...this._enhancementImageryLayers.keys()]) {
             this._removeEnhancementImageryDataset(datasetId);
         }
+        this._setBaseSatelliteVisibility(true);
     }
 
     // -----------------------------------------------------------------
@@ -3510,7 +3554,7 @@ class MapRenderer {
             this._tiles3dSkinVersion++;
             this._pushTiles3dLayers();
             this.map?.triggerRepaint();
-        }, 60);
+        }, 120);
     }
 
     /**
@@ -3580,7 +3624,9 @@ class MapRenderer {
         }
         if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return null;
 
-        // Choose aerial tile zoom so the tile spans at most 4x4 imagery tiles (typically 1x1 or 2x2)
+        // Choose aerial tile zoom: when high-res regional orthoimagery covers this tile (e.g.
+        // Swissimage z19, Berlin z20), target up to z19 (max 4x4 = 1024px canvas) so 3D roofs match
+        // the crisp ground imagery instead of downgrading to z17.
         const lngLatToTile = (lng, lat, z) => {
             const n = 2 ** z;
             const x = ((lng + 180) / 360) * n;
@@ -3588,7 +3634,13 @@ class MapRenderer {
             const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * n;
             return [x, y];
         };
-        let satZ = 18;
+        const regionalImagery = this.mapEnhancements?.hasLoaded?.()
+            ? this.mapEnhancements.getImageryForBounds([minLng, minLat, maxLng, maxLat], 18)
+            : [];
+        const topRegional = regionalImagery.length > 0 ? regionalImagery[regionalImagery.length - 1] : null;
+        const maxStartZ = topRegional ? Math.min(19, topRegional.maxZoom ?? 19) : 18;
+        const maxSpan = topRegional ? 4 : 3;
+        let satZ = maxStartZ;
         let tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;
         for (; satZ >= 13; satZ--) {
             const [aX, aY] = lngLatToTile(minLng, maxLat, satZ);
@@ -3597,7 +3649,7 @@ class MapRenderer {
             ty0 = Math.floor(aY);
             tx1 = Math.floor(bX);
             ty1 = Math.floor(bY);
-            if ((tx1 - tx0 + 1) <= 2 && (ty1 - ty0 + 1) <= 2) break;
+            if ((tx1 - tx0 + 1) <= maxSpan && (ty1 - ty0 + 1) <= maxSpan) break;
         }
         const spanX = Math.max(1, tx1 - tx0 + 1);
         const spanY = Math.max(1, ty1 - ty0 + 1);
@@ -3810,19 +3862,33 @@ class MapRenderer {
             }
         };
 
+        const jobs = [];
         for (let dy = 0; dy < state.spanY; dy++) {
             for (let dx = 0; dx < state.spanX; dx++) {
                 const tx = state.tx0 + dx;
                 const ty = state.ty0 + dy;
-                this._fetchAerialTileImage(state.satZ, tx, ty).then(bitmap => {
-                    if (!bitmap) return;
-                    try {
-                        state.ctx.drawImage(bitmap, dx * state.subPx, dy * state.subPx, state.subPx, state.subPx);
-                        applyCanvasUpdate();
-                    } catch (_) {}
-                }).catch(() => {});
+                jobs.push(
+                    this._fetchAerialTileImage(state.satZ, tx, ty)
+                        .then(bitmap => {
+                            if (!bitmap) return false;
+                            try {
+                                state.ctx.drawImage(bitmap, dx * state.subPx, dy * state.subPx, state.subPx, state.subPx);
+                                return true;
+                            } catch (_) {
+                                return false;
+                            }
+                        })
+                        .catch(() => false)
+                );
             }
         }
+        // Upload the composited roof canvas to GPU once per 3D tile (instead of once per sub-tile)
+        // to eliminate redundant deck.gl scenegraph rebuilds while streaming.
+        Promise.all(jobs).then(results => {
+            if (results.some(Boolean)) {
+                applyCanvasUpdate();
+            }
+        });
     }
 
     _apply3dTileMaterials(tileHeader, dataset, satellite, grayRgb) {
@@ -4376,6 +4442,7 @@ class MapRenderer {
         this._active3dEnhancements = [];
         this._loaded3dEnhancementIds.clear();
         this._lastTiles3dSignature = '';
+        this._lastTiles3dMaterialKey = '';
         this._tiles3dLayers = [];
         if (this._tiles3dDeckOverlay) {
             try {
@@ -4409,13 +4476,16 @@ class MapRenderer {
 
             const grayRgb = this._getStyleBuildingColorRgb();
             const satRoofsKey = (satellite && this.viewState.renderSatelliteRoofs !== false) ? 'roofs' : 'plain';
+            const materialKey = `${mode}:${satRoofsKey}:${terrainKey}:${grayRgb.join(',')}`;
             const activeIdsKey = active.map(d => d.id).sort().join(',');
-            const signature = `${mode}:${satRoofsKey}:${terrainKey}:${grayRgb.join(',')}:${activeIdsKey}`;
+            const signature = `${materialKey}:${activeIdsKey}`;
             if (signature === this._lastTiles3dSignature) {
                 this._syncNativeBuildingLayerVisibility();
                 return;
             }
+            const materialChanged = materialKey !== this._lastTiles3dMaterialKey;
             this._lastTiles3dSignature = signature;
+            this._lastTiles3dMaterialKey = materialKey;
 
             const hadActive = this._active3dEnhancements.length > 0;
             this._active3dEnhancements = active;
@@ -4471,8 +4541,13 @@ class MapRenderer {
                 }
             }
 
-            // Re-apply vertical alignment & materials to any already-loaded tiles (instant mode/terrain toggle!)
-            this._reapplyAllLoaded3dTiles();
+            // Only rebuild/re-upload glTF materials & alignment when mode/terrain/style actually changed;
+            // zooming out and back in simply toggles visibility on already-uploaded GPU geometry.
+            if (materialChanged) {
+                this._reapplyAllLoaded3dTiles();
+            } else {
+                this._pushTiles3dLayers();
+            }
             // Kick tileset selection for retained entries that just became active again using MapLibre's viewport
             for (const ds of active) {
                 const entry = this._tiles3dEntries.get(ds.id);

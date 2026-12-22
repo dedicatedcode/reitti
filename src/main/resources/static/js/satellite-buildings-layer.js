@@ -149,7 +149,7 @@ void main() {
         this.failedTiles = new Map();  // "sourceId:z/x/y" -> timestamp
 
         this.maxChunks = 64;
-        this.maxCachedBitmaps = 400;
+        this.maxCachedBitmaps = 640;
         this.maxConcurrentFetches = 18;
 
         this.opacity = 0;
@@ -706,11 +706,31 @@ void main() {
     }
 
     _ensureChunkTexture(gl, chunk) {
-        const subZ = Math.min(this.satMaxZoom, this.chunkZoom + 1);
-        const factor = Math.max(1, 2 ** (subZ - this.chunkZoom)); // 2 when subZ = chunkZ + 1, 1 when equal
+        let subZ = Math.min(this.satMaxZoom, this.chunkZoom + 1);
+        // Step up to +2 zoom levels (e.g. z18 on z16 chunks = 4x sharper rooftops) whenever
+        // high-resolution regional orthoimagery (maxZoom >= 19, e.g. Berlin/NL/CH) covers the chunk.
+        if (this.enhancementManager && this.enhancementManager.hasLoaded()) {
+            const regional = this.enhancementManager.getImageryForTile(this.chunkZoom, chunk.cx, chunk.cy);
+            if (regional.length > 0 && (regional[0].maxZoom ?? 0) >= this.chunkZoom + 2) {
+                const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+                const hiFactor = 4; // 2^(+2)
+                const hiPx = (hiFactor + 2) * SatelliteBuildingsLayer.SUBTILE_PX; // 6 * 256 = 1536
+                if (hiPx <= maxTex) {
+                    subZ = Math.min(regional[0].maxZoom, this.chunkZoom + 2);
+                }
+            }
+        }
+        const factor = Math.max(1, 2 ** (subZ - this.chunkZoom)); // 4 for regional hi-res, 2 for standard
         const pad = 1; // 1 sub-tile padding on every side handles buildings straddling chunk edges
-        const gridDim = factor + pad * 2; // 4x4 (1024px) or 3x3 (768px)
+        const gridDim = factor + pad * 2; // 6x6 (1536px), 4x4 (1024px), or 3x3 (768px)
         const texPx = gridDim * SatelliteBuildingsLayer.SUBTILE_PX;
+
+        if (chunk.satTex && chunk.satGrid && chunk.satGrid.subZ !== subZ) {
+            gl.deleteTexture(chunk.satTex);
+            chunk.satTex = null;
+            chunk.satGrid = null;
+            chunk.uploadedSubtiles.clear();
+        }
 
         if (!chunk.satTex) {
             const tex = gl.createTexture();
@@ -971,7 +991,7 @@ void main() {
         if (!this.map || this.lost || this.opacity <= 0.001) return;
 
         const zoom = this.map.getZoom();
-        if (zoom < 13) return;
+        if (zoom < 15) return;
 
         // Skip while in globe projection transition (at z >= 13 MapLibre is flat mercator)
         if (options?.defaultProjectionData?.projectionTransition > 0.01) return;
@@ -1039,7 +1059,7 @@ void main() {
             return;
         }
 
-        const heightScale = Math.max(0, Math.min(1, (zoom - 13) / 1.5));
+        const heightScale = Math.max(0, Math.min(1, (zoom - 15) / 1.0));
         if (heightScale <= 0.001) return;
 
         const sunDir = SatelliteBuildingsLayer._sunDirection(this.map.getBearing());

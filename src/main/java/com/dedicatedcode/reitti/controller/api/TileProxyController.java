@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -31,6 +32,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -70,6 +72,7 @@ public class TileProxyController {
     private record CircuitState(int consecutiveFailures, long openUntilMillis) {}
 
     private final ConcurrentHashMap<String, CircuitState> enhancementCircuitBreaker = new ConcurrentHashMap<>();
+    private volatile boolean enhancementCachePathFallbackToCustom = false;
 
     private record TileSource(String tileJsonUrl, List<String> tileUrlTemplates, boolean proxyTiles) {}
 
@@ -333,7 +336,7 @@ public class TileProxyController {
     }
 
     @GetMapping("/enhancements/{datasetId}/3dtiles/{*path}")
-    public ResponseEntity<byte[]> getEnhancement3dTile(
+    public ResponseEntity<StreamingResponseBody> getEnhancement3dTile(
             @PathVariable String datasetId,
             @PathVariable String path) {
         Optional<MapEnhancementService.MapEnhancementDataset> opt = mapEnhancementService.findById(datasetId);
@@ -347,7 +350,7 @@ public class TileProxyController {
         if (upstream == null) {
             return ResponseEntity.notFound().build();
         }
-        return fetchEnhancementTile(datasetId, upstream, contentTypeFor3dTiles(path), false);
+        return streamEnhancementTile(datasetId, upstream, contentTypeFor3dTiles(path));
     }
 
     boolean isInsideCoverage(MapEnhancementService.MapEnhancementDataset dataset, int x, int y, int z) {
@@ -660,18 +663,102 @@ public class TileProxyController {
         });
     }
 
+    private ResponseEntity<StreamingResponseBody> streamEnhancementTile(String datasetId, String upstreamTileUrl, String contentType) {
+        String cachePath = this.enhancementCachePathFallbackToCustom ? "/custom/" : "/enhancements/";
+        String targetUrl = this.tileCacheEnabled ? tileCacheUrl + cachePath : upstreamTileUrl;
+        Map<String, String> headers = this.tileCacheEnabled
+                ? Map.of(CUSTOM_UPSTREAM_HEADER, upstreamTileUrl)
+                : Map.of();
+        try {
+            HttpResponse<InputStream> response = fetchStream(targetUrl, headers);
+            if (this.tileCacheEnabled
+                    && !this.enhancementCachePathFallbackToCustom
+                    && response.statusCode() == 404
+                    && response.headers().firstValue("X-Cache-Status").isEmpty()) {
+                closeQuietly(response.body());
+                this.enhancementCachePathFallbackToCustom = true;
+                response = fetchStream(tileCacheUrl + "/custom/", headers);
+            }
+            int status = response.statusCode();
+            if (status == 200) {
+                recordEnhancementSuccess(datasetId);
+                HttpHeaders responseHeaders = new HttpHeaders();
+                responseHeaders.setContentType(MediaType.parseMediaType(contentType));
+                responseHeaders.setCacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePublic().immutable());
+                responseHeaders.add("Access-Control-Allow-Origin", "*");
+                response.headers()
+                        .firstValue(HttpHeaders.CONTENT_ENCODING)
+                        .ifPresent(encoding -> responseHeaders.add(HttpHeaders.CONTENT_ENCODING, encoding));
+                response.headers()
+                        .firstValue(HttpHeaders.CONTENT_LENGTH)
+                        .ifPresent(length -> responseHeaders.add(HttpHeaders.CONTENT_LENGTH, length));
+                response.headers()
+                        .firstValue("X-Cache-Status")
+                        .ifPresent(cacheStatus -> responseHeaders.add("X-Cache-Status", cacheStatus));
+                InputStream upstreamBody = response.body();
+                StreamingResponseBody body = outputStream -> {
+                    try (InputStream in = upstreamBody) {
+                        in.transferTo(outputStream);
+                    }
+                };
+                return ResponseEntity.ok()
+                        .headers(responseHeaders)
+                        .body(body);
+            }
+            closeQuietly(response.body());
+            if (status == 429 || status >= 500) {
+                recordEnhancementFailure(datasetId);
+            }
+            log.debug("Enhancement 3D tile [{}] returned HTTP {}", datasetId, status);
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            recordEnhancementFailure(datasetId);
+            log.debug("Failed to stream enhancement 3D tile [{}]: {}", datasetId, e.getMessage());
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    private HttpResponse<InputStream> fetchStream(String url, Map<String, String> extraHeaders) throws Exception {
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                .header("User-Agent", "Reitti/1.0 (+https://github.com/dedicatedcode/reitti; contact: reitti@dedicatedcode.com)")
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header(HttpHeaders.ACCEPT_ENCODING, "gzip, deflate")
+                .GET();
+        extraHeaders.forEach(requestBuilder::header);
+        return httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    private static void closeQuietly(InputStream in) {
+        if (in != null) {
+            try {
+                in.close();
+            } catch (IOException ignored) {}
+        }
+    }
+
     private ResponseEntity<byte[]> fetchEnhancementTile(String datasetId, String upstreamTileUrl, String contentType, boolean rejectBlankWhite) {
-        String targetUrl = this.tileCacheEnabled ? tileCacheUrl + "/custom/" : upstreamTileUrl;
+        String cachePath = this.enhancementCachePathFallbackToCustom ? "/custom/" : "/enhancements/";
+        String targetUrl = this.tileCacheEnabled ? tileCacheUrl + cachePath : upstreamTileUrl;
         Map<String, String> headers = this.tileCacheEnabled
                 ? Map.of(CUSTOM_UPSTREAM_HEADER, upstreamTileUrl)
                 : Map.of();
         try {
             HttpResponse<byte[]> response = fetchRaw(targetUrl, headers);
+            // Backwards-compatible fallback when running against an older tile-cache container
+            // that only exposes /custom/ (nginx's default 404 omits X-Cache-Status).
+            if (this.tileCacheEnabled
+                    && !this.enhancementCachePathFallbackToCustom
+                    && response.statusCode() == 404
+                    && response.headers().firstValue("X-Cache-Status").isEmpty()) {
+                this.enhancementCachePathFallbackToCustom = true;
+                response = fetchRaw(tileCacheUrl + "/custom/", headers);
+            }
             int status = response.statusCode();
             if (status == 200) {
                 recordEnhancementSuccess(datasetId);
                 byte[] body = response.body();
-                if (rejectBlankWhite && isBlankWhiteImage(body, contentType)) {
+                if (rejectBlankWhite && isBlankWhiteImage(responseBody(response), contentType)) {
                     return ResponseEntity.notFound().build();
                 }
                 HttpHeaders responseHeaders = new HttpHeaders();
@@ -681,6 +768,9 @@ public class TileProxyController {
                 response.headers()
                         .firstValue(HttpHeaders.CONTENT_ENCODING)
                         .ifPresent(encoding -> responseHeaders.add(HttpHeaders.CONTENT_ENCODING, encoding));
+                response.headers()
+                        .firstValue("X-Cache-Status")
+                        .ifPresent(cacheStatus -> responseHeaders.add("X-Cache-Status", cacheStatus));
                 return ResponseEntity.ok()
                         .headers(responseHeaders)
                         .body(body);

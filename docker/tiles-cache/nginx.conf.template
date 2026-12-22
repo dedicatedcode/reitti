@@ -38,19 +38,39 @@ http {
     proxy_connect_timeout 10s;
     proxy_send_timeout 30s;
 
+    # Compress JSON/3D Tiles/vector payloads served from cache to Reitti (images are already compressed)
+    gzip on;
+    gzip_min_length 1024;
+    gzip_comp_level 1;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types application/json application/octet-stream model/gltf-binary model/gltf+json application/x-protobuf;
+
     # Use the same cache key format across locations
     proxy_cache_key "$scheme$proxy_host$request_uri";
 
     # Avoid cache fragmentation by upstream compression variance
     proxy_set_header Accept-Encoding "";
 
-    # Don’t let Set-Cookie poison the cache
-    proxy_ignore_headers Set-Cookie;
+    # Ignore upstream cache-busting / short-TTL / Vary headers (e.g. WMS no-store, Azure Vary)
+    # so tile-cache enforces its own explicit proxy_cache_valid policy reliably.
+    proxy_ignore_headers Cache-Control Expires X-Accel-Expires Set-Cookie Vary;
+    proxy_hide_header    Cache-Control;
+    proxy_hide_header    Expires;
+    proxy_hide_header    Pragma;
+    proxy_hide_header    Vary;
     proxy_hide_header    Set-Cookie;
 
     # Larger, longer-lived caches (adjust to your disk/RAM)
     proxy_cache_path /var/cache/nginx/custom
-        levels=1:2 keys_zone=custom_tiles:512m max_size=2g inactive=180d use_temp_path=off
+        levels=1:2 keys_zone=custom_tiles:512m max_size=4g inactive=180d use_temp_path=off
+        loader_threshold=300 loader_files=200 loader_sleep=50ms
+        manager_threshold=300 manager_files=200 manager_sleep=50ms;
+
+    # Dedicated cache for regional high-resolution orthoimagery and OGC 3D Tiles models
+    # (large tileset JSONs + .b3dm/.glb meshes) so they never evict base map tiles.
+    proxy_cache_path /var/cache/nginx/enhancements
+        levels=1:2 keys_zone=enhancement_tiles:256m max_size=5g inactive=90d use_temp_path=off
         loader_threshold=300 loader_files=200 loader_sleep=50ms
         manager_threshold=300 manager_files=200 manager_sleep=50ms;
 
@@ -103,9 +123,34 @@ http {
             proxy_cache_valid 404 1m;
             proxy_cache_use_stale error timeout invalid_header updating http_500 http_502 http_503 http_504;
 
-            add_header X-Cache-Status $upstream_cache_status;
+            add_header X-Cache-Status $upstream_cache_status always;
             add_header Cache-Control $tile_client_cache_control;
-            expires 1y;
+        }
+
+        location /enhancements/ {
+            set $enhancement_upstream $http_x_reitti_upstream_url;
+            if ($enhancement_upstream = "") {
+                return 400;
+            }
+
+            rewrite ^/enhancements/(.*) /$1 break;
+
+            proxy_pass $enhancement_upstream;
+            proxy_set_header Host $proxy_host;
+            proxy_set_header User-Agent "Reitti/1.0 (+https://github.com/dedicatedcode/reitti; contact: reitti@dedicatedcode.com)";
+            # Request gzip directly from upstream so multi-MB 3D Tiles JSONs (e.g. swisstopo 11MB -> 1.9MB)
+            # are stored compressed on disk and served at full speed with zero re-compression CPU.
+            proxy_set_header Accept-Encoding "gzip";
+            proxy_ssl_server_name on;
+
+            proxy_cache enhancement_tiles;
+            proxy_cache_key "$enhancement_upstream";
+            proxy_cache_valid 200 302 90d;
+            proxy_cache_valid 404 10m;
+            proxy_cache_use_stale error timeout invalid_header updating http_500 http_502 http_503 http_504;
+
+            add_header X-Cache-Status $upstream_cache_status always;
+            add_header Cache-Control "public, max-age=2592000, immutable";
         }
 
         location /panoramax/tiles/ {
