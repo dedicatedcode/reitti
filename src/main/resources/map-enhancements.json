@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "datasets": [
+    {
+      "id": "nl-pdok-luchtfoto",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg",
+      "bbox": [3.31, 50.75, 7.23, 53.56],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [3.36, 51.37], [3.55, 51.45], [3.85, 51.75], [4.10, 51.98], [4.42, 52.20],
+          [4.60, 52.48], [4.72, 52.96], [5.10, 53.28], [5.75, 53.45], [6.45, 53.48],
+          [7.05, 53.30], [7.20, 53.15], [7.06, 52.84], [6.98, 52.64], [6.70, 52.62],
+          [6.70, 52.50], [7.06, 52.38], [7.04, 52.20], [6.72, 52.08], [6.76, 51.92],
+          [6.28, 51.84], [6.00, 51.84], [5.95, 51.70], [6.15, 51.50], [6.22, 51.36],
+          [6.06, 51.18], [6.12, 51.02], [6.00, 50.85], [5.98, 50.76], [5.68, 50.76],
+          [5.68, 50.95], [5.80, 51.12], [5.52, 51.25], [5.08, 51.36], [4.78, 51.48],
+          [4.42, 51.45], [4.22, 51.38], [3.95, 51.22], [3.38, 51.25], [3.36, 51.37]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© PDOK / Beeldmateriaal Nederland",
+      "proxy": true
+    },
+    {
+      "id": "ch-swisstopo-swissimage",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://wmts0.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg",
+      "bbox": [5.95, 45.81, 10.49, 47.81],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.96, 46.15], [6.08, 46.40], [6.28, 46.66], [6.55, 46.94], [6.90, 47.20],
+          [7.00, 47.42], [7.56, 47.58], [8.25, 47.62], [8.62, 47.76], [9.15, 47.65],
+          [9.56, 47.50], [9.52, 47.25], [9.54, 47.05], [9.95, 46.90], [10.45, 46.88],
+          [10.44, 46.60], [10.10, 46.45], [9.95, 46.30], [9.50, 46.36], [9.25, 46.20],
+          [9.04, 45.84], [8.90, 45.86], [8.70, 46.10], [8.42, 46.42], [8.10, 46.18],
+          [7.78, 45.94], [7.15, 45.88], [6.88, 46.06], [6.80, 46.38], [6.32, 46.18],
+          [6.12, 46.13], [5.96, 46.15]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© swisstopo",
+      "proxy": true
+    },
+    {
+      "id": "de-berlin-truedop",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://gdi.berlin.de/services/wms/truedop_2024?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=truedop_2024&STYLES=&FORMAT=image/jpeg&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}",
+      "bbox": [13.08, 52.33, 13.76, 52.68],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [13.11, 52.42], [13.14, 52.56], [13.26, 52.64], [13.45, 52.67], [13.56, 52.63],
+          [13.66, 52.54], [13.74, 52.45], [13.70, 52.36], [13.54, 52.36], [13.38, 52.39],
+          [13.24, 52.40], [13.11, 52.42]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 20,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 90,
+      "trueOrtho": true,
+      "attribution": "© Geoportal Berlin / TrueDOP20",
+      "proxy": true
+    },
+    {
+      "id": "ch-swisstopo-buildings-3d",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json",
+      "bbox": [5.95, 45.81, 10.49, 47.81],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.96, 46.15], [6.08, 46.40], [6.28, 46.66], [6.55, 46.94], [6.90, 47.20],
+          [7.00, 47.42], [7.56, 47.58], [8.25, 47.62], [8.62, 47.76], [9.15, 47.65],
+          [9.56, 47.50], [9.52, 47.25], [9.54, 47.05], [9.95, 46.90], [10.45, 46.88],
+          [10.44, 46.60], [10.10, 46.45], [9.95, 46.30], [9.50, 46.36], [9.25, 46.20],
+          [9.04, 45.84], [8.90, 45.86], [8.70, 46.10], [8.42, 46.42], [8.10, 46.18],
+          [7.78, 45.94], [7.15, 45.88], [6.88, 46.06], [6.80, 46.38], [6.32, 46.18],
+          [6.12, 46.13], [5.96, 46.15]
+        ]]
+      },
+      "minZoom": 14,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "untextured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© swisstopo",
+      "proxy": true
+    },
+    {
+      "id": "de-hamburg-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://www.daten-hamburg.de/gdi3d/datasource-data/LoD2/tileset.json",
+      "bbox": [9.73, 53.39, 10.33, 53.74],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [9.74, 53.56], [9.82, 53.62], [9.98, 53.68], [10.14, 53.72], [10.22, 53.64],
+          [10.26, 53.50], [10.30, 53.44], [10.14, 53.41], [9.96, 53.43], [9.80, 53.48],
+          [9.74, 53.56]
+        ]]
+      },
+      "minZoom": 14,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "untextured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© Freie und Hansestadt Hamburg, LGV (dl-de/by-2-0)",
+      "proxy": true
+    }
+  ]
+}

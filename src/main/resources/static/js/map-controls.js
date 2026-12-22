@@ -37,6 +37,10 @@ class MapControls {
                     <i class="lni lni-globe-stand"></i>
                     <span>${t('map.display-control.satellite.disabled.text')}</span>
                 </button>
+                <button type="button" class="btn map-control-btn active" id="toggle-satellite-roofs-btn" title="${t('map.display-control.satellite-roofs.enabled.title')}">
+                    <i class="lni lni-home-2"></i>
+                    <span>${t('map.display-control.satellite-roofs.enabled.text')}</span>
+                </button>
                 <button type="button" class="btn map-control-btn" id="toggle-panoramax-btn" title="${t('map.display-control.panoramax.disabled.title')}">
                     <i class="lni lni-camera-1"></i>
                     <span>${t('map.display-control.panoramax.disabled.text')}</span>
@@ -55,6 +59,7 @@ class MapControls {
         this.toggleTerrainModeBtn = document.getElementById('toggle-terrain-btn');
         this.toggleBuildingsModeBtn = document.getElementById('toggle-buildings-btn');
         this.toggleSatelliteModeBtn = document.getElementById('toggle-satellite-btn');
+        this.toggleSatelliteRoofsBtn = document.getElementById('toggle-satellite-roofs-btn');
         this.togglePanoramaxBtn = document.getElementById('toggle-panoramax-btn');
         this.toggleGlobeProjectionModeBtn = document.getElementById('toggle-globeprojection-btn');
         this.compassBtn = document.getElementById('compass-btn');
@@ -93,6 +98,7 @@ class MapControls {
             } else {
                 this._enable3d();
             }
+            this._updateCapabilitiesUI(window.reittiActiveMapStyleId);
             this.emit('selectionChanged', this.getState());
         });
         this.toggleTerrainModeBtn.addEventListener('click', () => {
@@ -115,6 +121,7 @@ class MapControls {
             } else {
                 this._enableBuildings();
             }
+            this._updateCapabilitiesUI(window.reittiActiveMapStyleId);
             this.emit('selectionChanged', this.getState());
         });
         this.toggleSatelliteModeBtn.addEventListener('click', () => {
@@ -125,6 +132,18 @@ class MapControls {
                 this._disableSatellite();
             } else {
                 this._enableSatellite();
+            }
+            this._updateCapabilitiesUI(window.reittiActiveMapStyleId);
+            this.emit('selectionChanged', this.getState());
+        });
+        this.toggleSatelliteRoofsBtn.addEventListener('click', () => {
+            if (this.toggleSatelliteRoofsBtn.disabled) return;
+
+            const isEnabled = this.toggleSatelliteRoofsBtn.classList.contains('active');
+            if (isEnabled) {
+                this._disableSatelliteRoofs();
+            } else {
+                this._enableSatelliteRoofs();
             }
             this.emit('selectionChanged', this.getState());
         });
@@ -177,6 +196,12 @@ class MapControls {
         } else {
             this._disableSatellite();
         }
+        const isSatelliteRoofsEnabled = localStorage.getItem('displaySatelliteRoofs') !== 'false';
+        if (isSatelliteRoofsEnabled) {
+            this._enableSatelliteRoofs();
+        } else {
+            this._disableSatelliteRoofs();
+        }
 
         this._panoramaxDisabled = window.userSettings?.panoramaxEnabled === false;
         if (this._panoramaxDisabled) {
@@ -212,6 +237,11 @@ class MapControls {
         this.toggleTerrainModeBtn.disabled = !hasTerrain;
         this.toggleBuildingsModeBtn.disabled = !hasBuildings;
         this.toggleSatelliteModeBtn.disabled = !hasSatellite;
+        const canUseSatelliteRoofs = hasBuildings && hasSatellite
+            && this.toggle3dBtn.classList.contains('active')
+            && this.toggleBuildingsModeBtn.classList.contains('active')
+            && this.toggleSatelliteModeBtn.classList.contains('active');
+        this.toggleSatelliteRoofsBtn.disabled = !canUseSatelliteRoofs;
     }
 
     mountTo(newContainer) {
@@ -252,6 +282,7 @@ class MapControls {
             renderTerrain: !!caps.terrainSourceId && this.toggleTerrainModeBtn.classList.contains('active'),
             renderBuildings: caps.building3dLayerIds && caps.building3dLayerIds.length > 0 && this.toggleBuildingsModeBtn.classList.contains('active'),
             renderSatelliteView: !!caps.satelliteLayerId && this.toggleSatelliteModeBtn.classList.contains('active'),
+            renderSatelliteRoofs: !!caps.satelliteLayerId && caps.building3dLayerIds && caps.building3dLayerIds.length > 0 && this.toggleSatelliteRoofsBtn.classList.contains('active'),
             renderPanoramax: !this._panoramaxDisabled && this.togglePanoramaxBtn.classList.contains('active'),
             renderGlobe: this.toggleGlobeProjectionModeBtn.classList.contains('active'),
         };
@@ -337,6 +368,22 @@ class MapControls {
         this.toggleSatelliteModeBtn.classList.remove('active');
         span.textContent = t('map.display-control.satellite.disabled.text');
         this.toggleSatelliteModeBtn.title = t('map.display-control.satellite.disabled.title');
+    }
+
+    _enableSatelliteRoofs() {
+        const span = this.toggleSatelliteRoofsBtn.querySelector('span');
+        localStorage.setItem('displaySatelliteRoofs', 'true');
+        this.toggleSatelliteRoofsBtn.classList.add('active');
+        span.textContent = t('map.display-control.satellite-roofs.enabled.text');
+        this.toggleSatelliteRoofsBtn.title = t('map.display-control.satellite-roofs.enabled.title');
+    }
+
+    _disableSatelliteRoofs() {
+        const span = this.toggleSatelliteRoofsBtn.querySelector('span');
+        localStorage.setItem('displaySatelliteRoofs', 'false');
+        this.toggleSatelliteRoofsBtn.classList.remove('active');
+        span.textContent = t('map.display-control.satellite-roofs.disabled.text');
+        this.toggleSatelliteRoofsBtn.title = t('map.display-control.satellite-roofs.disabled.title');
     }
 
     _enablePanoramax() {
