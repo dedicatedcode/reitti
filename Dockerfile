@@ -89,7 +89,7 @@ RUN chmod 755 /entrypoint.sh
 EXPOSE 8080
 
 # Add healthcheck
-HEALTHCHECK --interval=5s --timeout=3s --start-period=1s --retries=5 \
+HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=5 \
   CMD sh -c 'curl -f --max-time 2 "http://localhost:8080${BASE_PATH}/actuator/health" || (echo "Health check failed" && exit 1)'
 
 RUN apk add --no-cache su-exec curl attr
