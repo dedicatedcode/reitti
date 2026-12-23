@@ -24,7 +24,7 @@
       "maxZoom": 19,
       "tileSize": 256,
       "format": "jpeg",
-      "priority": 80,
+      "priority": 85,
       "trueOrtho": true,
       "attribution": "© PDOK / Beeldmateriaal Nederland",
       "proxy": true
@@ -51,9 +51,174 @@
       "maxZoom": 19,
       "tileSize": 256,
       "format": "jpeg",
-      "priority": 80,
+      "priority": 90,
       "trueOrtho": true,
       "attribution": "© swisstopo",
+      "proxy": true
+    },
+    {
+      "id": "fr-ign-ortho",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+      "bbox": [-5.20, 41.30, 9.60, 51.10],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-4.80, 48.40], [-2.00, 48.65], [-1.90, 49.70], [0.10, 49.50], [1.60, 50.90],
+          [2.55, 51.09], [4.20, 50.00], [5.85, 49.50], [8.20, 48.98], [7.58, 47.59],
+          [6.05, 46.30], [7.00, 45.90], [6.85, 45.10], [7.65, 43.78], [6.50, 43.05],
+          [4.80, 43.30], [3.15, 42.45], [0.50, 42.70], [-1.75, 43.35], [-1.25, 45.60],
+          [-2.30, 47.25], [-4.80, 48.40]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 75,
+      "trueOrtho": true,
+      "attribution": "© IGN France (BD ORTHO)",
+      "proxy": true
+    },
+    {
+      "id": "at-basemap-ortho",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg",
+      "bbox": [9.53, 46.37, 17.16, 49.02],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [9.53, 47.25], [9.75, 47.53], [10.45, 47.55], [11.50, 47.58], [12.90, 47.82],
+          [13.45, 48.55], [14.95, 48.98], [16.95, 48.72], [17.16, 48.00], [16.50, 47.05],
+          [15.98, 46.68], [14.80, 46.42], [13.70, 46.52], [12.15, 46.70], [11.40, 46.98],
+          [10.46, 46.88], [9.53, 47.25]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 75,
+      "trueOrtho": true,
+      "attribution": "© basemap.at (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "es-ign-pnoa",
+      "kind": "imagery",
+      "protocol": "tms",
+      "url": "https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{y}.jpeg",
+      "bbox": [-18.20, 27.60, 4.40, 43.80],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-9.30, 43.00], [-7.80, 43.78], [-1.78, 43.38], [0.70, 42.70], [3.32, 42.42],
+          [3.15, 41.40], [1.20, 40.95], [0.50, 39.80], [-0.10, 38.50], [-0.70, 37.55],
+          [-2.10, 36.70], [-5.40, 36.00], [-7.40, 37.20], [-7.10, 38.20], [-7.25, 39.65],
+          [-6.85, 41.00], [-6.20, 41.95], [-8.85, 41.88], [-9.30, 43.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 75,
+      "trueOrtho": true,
+      "attribution": "© IGN España PNOA (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "pt-dgt-ortho2018",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://cartografia.dgterritorio.gov.pt/ortos2018/service?LAYERS=Ortos2018-RGB&SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&STYLES=&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=FALSE&BGCOLOR=0xFFFFFF",
+      "bbox": [-9.55, 36.95, -6.18, 42.16],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-8.88, 41.86], [-8.20, 42.15], [-6.55, 41.95], [-6.20, 41.55], [-6.90, 40.95],
+          [-6.85, 39.65], [-7.25, 39.00], [-7.05, 38.15], [-7.40, 37.18], [-8.95, 37.00],
+          [-8.85, 37.95], [-9.50, 38.78], [-9.15, 39.65], [-8.85, 40.80], [-8.88, 41.86]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "png",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© DGT Portugal (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "cz-cuzk-ortofoto",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [12.09, 48.55, 18.86, 51.06],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.10, 50.25], [13.00, 50.55], [14.35, 51.05], [15.40, 50.82], [16.50, 50.30],
+          [17.60, 50.30], [18.85, 49.55], [17.95, 49.00], [16.95, 48.62], [15.00, 48.98],
+          [13.85, 48.56], [12.90, 49.30], [12.35, 49.85], [12.10, 50.25]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© ČÚZK Ortofoto (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "ee-maaamet-ortho",
+      "kind": "imagery",
+      "protocol": "tms",
+      "url": "https://tiles.maaamet.ee/tm/tms/1.0.0/foto@GMC/{z}/{x}/{y}.jpg",
+      "bbox": [21.70, 57.50, 28.30, 59.70],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [21.75, 58.30], [22.50, 59.10], [24.75, 59.60], [26.50, 59.65], [28.20, 59.45],
+          [27.55, 58.50], [27.50, 57.55], [25.50, 57.95], [24.35, 57.85], [23.30, 58.35],
+          [21.75, 58.30]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 18,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 75,
+      "trueOrtho": true,
+      "attribution": "© Maa-amet (Estonia)",
+      "proxy": true
+    },
+    {
+      "id": "be-flanders-ortho",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://geo.api.vlaanderen.be/omw/wms?LAYERS=OMWRGB25VL&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [2.54, 50.68, 5.92, 51.51],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [2.55, 51.08], [3.35, 51.35], [4.25, 51.36], [4.80, 51.48], [5.55, 51.28],
+          [5.80, 51.10], [5.68, 50.76], [4.95, 50.72], [4.20, 50.72], [3.40, 50.74],
+          [2.60, 50.80], [2.55, 51.08]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© Digitaal Vlaanderen",
       "proxy": true
     },
     {
@@ -74,9 +239,574 @@
       "maxZoom": 20,
       "tileSize": 256,
       "format": "jpeg",
-      "priority": 90,
+      "priority": 92,
       "trueOrtho": true,
       "attribution": "© Geoportal Berlin / TrueDOP20",
+      "proxy": true
+    },
+    {
+      "id": "de-nw-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://www.wms.nrw.de/geobasis/wms_nw_dop?LAYERS=nw_dop_rgb&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [5.86, 50.32, 9.46, 52.53],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.02, 50.76], [6.10, 51.18], [6.00, 51.82], [6.75, 51.92], [7.05, 52.20],
+          [7.80, 52.38], [8.70, 52.50], [9.40, 52.00], [9.35, 51.55], [8.70, 51.40],
+          [8.30, 50.90], [7.60, 50.78], [7.18, 50.62], [6.40, 50.35], [6.02, 50.76]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 20,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 88,
+      "trueOrtho": true,
+      "attribution": "© Geobasis NRW (dl-de/zero-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "de-by-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://geoservices.bayern.de/od/wms/dop/v1/dop20?LAYERS=by_dop20c&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [8.97, 47.27, 13.84, 50.57],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [9.00, 50.00], [9.85, 50.55], [10.60, 50.30], [11.95, 50.38], [12.35, 49.85],
+          [13.45, 49.00], [13.83, 48.75], [13.40, 48.55], [12.88, 47.82], [12.98, 47.48],
+          [11.50, 47.56], [10.30, 47.28], [9.62, 47.55], [10.12, 48.00], [10.15, 48.90],
+          [9.60, 49.75], [9.00, 50.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© Bayerische Vermessungsverwaltung DOP20 (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "de-bw-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?LAYERS=IMAGES_DOP_20_RGB&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [7.51, 47.53, 10.50, 49.79],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [7.58, 47.59], [7.60, 48.10], [7.95, 48.65], [8.30, 49.10], [8.45, 49.58],
+          [9.30, 49.78], [10.05, 49.35], [10.45, 48.70], [10.12, 48.05], [9.75, 47.56],
+          [9.15, 47.68], [8.62, 47.78], [8.25, 47.62], [7.58, 47.59]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© LGL-BW DOP20 (dl-de/by-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "de-ni-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms?LAYERS=ni_dop20&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [6.65, 51.29, 11.60, 53.90],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [7.05, 53.35], [7.90, 53.70], [8.70, 53.88], [9.70, 53.55], [10.50, 53.40],
+          [11.55, 53.05], [10.95, 52.35], [10.65, 51.75], [9.95, 51.30], [9.40, 51.55],
+          [9.30, 52.00], [8.65, 52.48], [7.75, 52.38], [6.70, 52.52], [7.18, 53.12],
+          [7.05, 53.35]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© GeoBasis-DE/LGLN Niedersachsen DOP20 (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "de-he-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?LAYERS=he_dop20_rgb&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [7.77, 49.39, 10.24, 51.66],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [8.15, 50.85], [8.70, 51.42], [9.45, 51.64], [9.95, 51.30], [10.18, 50.80],
+          [9.90, 50.45], [9.02, 50.00], [9.00, 49.55], [8.45, 49.58], [8.30, 49.98],
+          [7.80, 50.05], [8.15, 50.85]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© HVBG Hessen DOP20",
+      "proxy": true
+    },
+    {
+      "id": "de-bb-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://isk.geobasis-bb.de/mapproxy/dop20c_sentinel/service/wms?LAYERS=dop_brandenburg&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [11.26, 51.35, 14.77, 53.56],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [11.30, 53.10], [12.30, 53.30], [13.80, 53.52], [14.45, 53.10], [14.75, 52.00],
+          [14.60, 51.50], [13.50, 51.38], [12.75, 51.85], [12.25, 52.25], [11.80, 52.85],
+          [11.30, 53.10]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 78,
+      "trueOrtho": true,
+      "attribution": "© GeoBasis-DE/LGB Brandenburg DOP20",
+      "proxy": true
+    },
+    {
+      "id": "de-sn-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest?LAYERS=sn_dop_020&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [11.87, 50.17, 15.04, 51.68],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.25, 51.45], [13.10, 51.65], [14.55, 51.52], [15.03, 51.25], [14.80, 50.85],
+          [13.85, 50.70], [12.90, 50.40], [12.25, 50.18], [11.90, 50.45], [12.40, 50.90],
+          [12.25, 51.45]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© GeoSN Sachsen DOP20 (dl-de/by-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "de-th-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?LAYERS=th_dop&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [9.87, 50.20, 12.65, 51.65],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [9.92, 51.30], [10.65, 51.62], [11.35, 51.40], [12.35, 51.05], [12.60, 50.85],
+          [11.90, 50.42], [11.00, 50.22], [10.30, 50.45], [9.95, 50.85], [9.92, 51.30]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© GDI-Th Thüringen DOP20 (dl-de/by-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "de-sh-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://dienste.gdi-sh.de/WMS_SH_DOP20col_OpenGBD?LAYERS=sh_dop20_rgb&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [8.30, 53.36, 11.31, 55.06],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [8.35, 54.90], [9.45, 54.82], [10.05, 54.65], [11.25, 54.45], [10.90, 53.95],
+          [10.75, 53.40], [9.75, 53.55], [9.00, 53.88], [8.65, 54.35], [8.35, 54.90]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© GeoBasis-DE/LVermGeo SH DOP20 (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "de-rp-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?LAYERS=rp_dop20&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [6.11, 48.96, 8.51, 50.95],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.15, 50.15], [6.50, 50.40], [7.20, 50.65], [7.95, 50.90], [8.15, 50.55],
+          [7.85, 50.05], [8.35, 49.95], [8.48, 49.45], [8.20, 48.98], [7.45, 49.10],
+          [7.15, 49.55], [6.40, 49.50], [6.15, 50.15]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© GeoBasis-DE / LVermGeoRP DOP20 (dl-de/by-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "de-mv-dop20",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://www.geodaten-mv.de/dienste/adv_dop?LAYERS=mv_dop&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg",
+      "bbox": [10.59, 53.11, 14.42, 54.69],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [10.85, 53.95], [12.10, 54.25], [13.40, 54.68], [14.35, 53.90], [14.35, 53.30],
+          [13.40, 53.20], [12.20, 53.15], [11.20, 53.15], [10.65, 53.45], [10.85, 53.95]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© GeoBasis-DE/M-V DOP20",
+      "proxy": true
+    },
+    {
+      "id": "us-ma-ortho2025",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [-73.51, 41.23, -69.92, 42.89],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-73.48, 42.05], [-73.28, 42.74], [-71.30, 42.72], [-70.82, 42.88], [-70.60, 42.65],
+          [-69.95, 42.05], [-70.00, 41.65], [-71.15, 41.50], [-71.80, 42.02], [-73.48, 42.05]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 85,
+      "trueOrtho": true,
+      "attribution": "© MassGIS 2025 Aerial Imagery",
+      "proxy": true
+    },
+    {
+      "id": "us-ct-ortho2023",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2023_tiled/ImageServer/tile/{z}/{y}/{x}",
+      "bbox": [-73.73, 40.98, -71.78, 42.05],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-73.72, 41.00], [-73.48, 42.04], [-71.80, 42.02], [-71.80, 41.32], [-72.35, 41.28],
+          [-73.15, 41.15], [-73.72, 41.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 85,
+      "trueOrtho": true,
+      "attribution": "© CT ECO 2023 Orthoimagery (CC0)",
+      "proxy": true
+    },
+    {
+      "id": "us-ny-ortho",
+      "kind": "imagery",
+      "protocol": "wms-3857",
+      "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image",
+      "bbox": [-79.77, 40.49, -71.85, 45.02],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-79.76, 42.00], [-78.90, 43.25], [-76.20, 43.65], [-76.00, 44.30], [-74.70, 45.00],
+          [-73.35, 45.00], [-73.25, 43.60], [-73.50, 42.05], [-73.72, 41.00], [-71.88, 41.05],
+          [-73.95, 40.50], [-74.70, 41.35], [-75.35, 42.00], [-79.76, 42.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 80,
+      "trueOrtho": true,
+      "attribution": "© NYS ITS GIS Program Office",
+      "proxy": true
+    },
+    {
+      "id": "us-nj-ortho",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [-75.57, 38.92, -73.89, 41.36],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-74.70, 41.35], [-73.90, 41.00], [-73.98, 40.45], [-74.05, 39.75], [-74.92, 38.93],
+          [-75.55, 39.65], [-74.78, 40.22], [-75.18, 40.70], [-74.70, 41.35]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© NJ OIT Office of GIS 2020",
+      "proxy": true
+    },
+    {
+      "id": "us-pa-pema",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023cache/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [-80.52, 39.72, -74.69, 42.27],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.52, 39.72], [-80.52, 42.00], [-79.76, 42.25], [-75.35, 42.00], [-74.70, 41.35],
+          [-75.15, 40.70], [-74.75, 40.15], [-75.40, 39.82], [-75.78, 39.72], [-80.52, 39.72]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© PEMA / PASDA",
+      "proxy": true
+    },
+    {
+      "id": "us-de-ortho2024",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://imagery.firstmap.delaware.gov/imagery/rest/services/DE_Imagery/DE_Imagery_2024/ImageServer/tile/{z}/{y}/{x}",
+      "bbox": [-75.79, 38.45, -75.04, 39.84],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-75.78, 39.72], [-75.45, 39.83], [-75.50, 39.50], [-75.05, 38.75], [-75.05, 38.45],
+          [-75.70, 38.46], [-75.78, 39.72]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 85,
+      "trueOrtho": true,
+      "attribution": "© Delaware FirstMap 2024",
+      "proxy": true
+    },
+    {
+      "id": "us-va-vbmp",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/MostRecentImagery_WGS/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [-83.68, 36.54, -75.24, 39.47],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-83.67, 36.60], [-82.50, 37.25], [-81.00, 37.35], [-79.50, 38.50], [-78.35, 39.45],
+          [-77.10, 38.95], [-76.35, 38.00], [-75.95, 36.55], [-83.67, 36.60]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© VGIN VBMP Imagery",
+      "proxy": true
+    },
+    {
+      "id": "us-nc-onemap",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://services.nconemap.gov/secure/rest/services/Imagery/Orthoimagery_Latest_cached/ImageServer/tile/{z}/{y}/{x}",
+      "bbox": [-84.33, 33.84, -75.45, 36.59],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-84.32, 35.00], [-83.20, 35.65], [-81.65, 36.58], [-75.85, 36.55], [-75.46, 35.25],
+          [-77.95, 33.85], [-78.55, 33.86], [-79.70, 34.80], [-81.05, 35.15], [-83.10, 35.00],
+          [-84.32, 35.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© NC OneMap",
+      "proxy": true
+    },
+    {
+      "id": "us-oh-osip",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://maps.ohio.gov/image/rest/services/osip_3_cache/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [-84.82, 38.40, -80.52, 42.00],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-84.80, 39.10], [-84.80, 41.70], [-83.45, 41.72], [-82.50, 41.45], [-80.52, 41.98],
+          [-80.52, 40.63], [-80.80, 39.80], [-82.10, 38.95], [-82.60, 38.42], [-84.80, 39.10]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© Ohio OGRIP OSIP",
+      "proxy": true
+    },
+    {
+      "id": "us-vt-ortho",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services/IMG_VCGI_CLR_WM_CACHE/ImageServer/tile/{z}/{y}/{x}",
+      "bbox": [-73.44, 42.72, -71.46, 45.02],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-73.28, 42.74], [-73.43, 44.00], [-73.33, 45.01], [-71.50, 45.01], [-72.05, 44.20],
+          [-72.45, 43.30], [-72.45, 42.73], [-73.28, 42.74]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© VCGI Vermont",
+      "proxy": true
+    },
+    {
+      "id": "jp-gsi-seamlessphoto",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
+      "bbox": [122.90, 24.00, 146.00, 45.60],
+      "minZoom": 13,
+      "maxZoom": 18,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 75,
+      "trueOrtho": true,
+      "attribution": "© GSI Japan (国土地理院)",
+      "proxy": true
+    },
+    {
+      "id": "hk-landsd-imagery",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png",
+      "bbox": [113.82, 22.13, 114.45, 22.57],
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "png",
+      "priority": 90,
+      "trueOrtho": true,
+      "attribution": "© Lands Department, HKSAR",
+      "proxy": true
+    },
+    {
+      "id": "au-nsw-imagery",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [140.99, -37.51, 153.64, -28.15],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [141.00, -29.00], [149.00, -29.00], [153.55, -28.16], [153.63, -28.65], [151.30, -33.85],
+          [149.98, -37.50], [148.00, -36.50], [146.50, -36.05], [143.50, -35.50], [141.00, -34.00],
+          [141.00, -29.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© Spatial Services NSW (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "au-qld-imagery",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}",
+      "bbox": [138.00, -29.18, 153.55, -10.68],
+      "coverage": {
+        "type": "Polygon",
+        "coordinates": [[
+          [138.00, -26.00], [138.00, -16.80], [141.00, -17.50], [142.50, -10.70], [145.50, -15.50],
+          [149.20, -21.00], [153.55, -28.16], [149.00, -29.00], [141.00, -29.00], [141.00, -26.00],
+          [138.00, -26.00]
+        ]]
+      },
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© State of Queensland (CC BY 4.0)",
+      "proxy": true
+    },
+    {
+      "id": "au-tas-ortho",
+      "kind": "imagery",
+      "protocol": "xyz",
+      "url": "https://services.thelist.tas.gov.au/arcgis/rest/services/Basemaps/Orthophoto/MapServer/tile/{z}/{y}/{x}",
+      "bbox": [143.80, -43.65, 148.50, -39.50],
+      "minZoom": 13,
+      "maxZoom": 19,
+      "tileSize": 256,
+      "format": "jpeg",
+      "priority": 82,
+      "trueOrtho": true,
+      "attribution": "© State of Tasmania (theLIST)",
       "proxy": true
     },
     {
@@ -137,6 +867,226 @@
         "terrainClamp": false
       },
       "attribution": "© Freie und Hansestadt Hamburg, LGV (dl-de/by-2-0)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-chiyoda-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json",
+      "bbox": [139.7302, 35.669, 139.7828, 35.7052],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Chiyoda, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-chuo-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json",
+      "bbox": [139.7588, 35.6463, 139.792, 35.6964],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Chuo, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-minato-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json",
+      "bbox": [139.7088, 35.6188, 139.7824, 35.6825],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Minato, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-shinjuku-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json",
+      "bbox": [139.6733, 35.6735, 139.7444, 35.7297],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Shinjuku, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-shibuya-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json",
+      "bbox": [139.6614, 35.6412, 139.7238, 35.6921],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Shibuya, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-tokyo-taito-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/75/76c6bc-df54-4bf4-a869-b513526b5bd2/13106_taito-ku_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "bbox": [139.7624, 35.6952, 139.8088, 35.7316],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Taito, Tokyo)",
+      "proxy": true
+    },
+    {
+      "id": "jp-kyoto-nakagyo-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/04/eaac56-936e-49e2-a91b-0db31a6ed192/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26104_nakagyo-ku_lod2/tileset.json",
+      "bbox": [135.7239, 34.9963, 135.7714, 35.0226],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Nakagyo, Kyoto)",
+      "proxy": true
+    },
+    {
+      "id": "jp-kyoto-shimogyo-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/f0/2ed501-5480-4ccb-8293-9469a3856f9a/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26106_shimogyo-ku_lod2/tileset.json",
+      "bbox": [135.7272, 34.9816, 135.7711, 35.0045],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Shimogyo, Kyoto)",
+      "proxy": true
+    },
+    {
+      "id": "jp-kyoto-higashiyama-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/25/dd4c50-5342-4a0b-ac51-05ffb138b8b5/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26105_higashiyama-ku_lod2/tileset.json",
+      "bbox": [135.7656, 34.9699, 135.7909, 35.0109],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Higashiyama, Kyoto)",
+      "proxy": true
+    },
+    {
+      "id": "jp-osaka-chuo-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/6b/bea10b-2d85-46e6-8786-4ef504aeeb28/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27128_chuo-ku_lod2/tileset.json",
+      "bbox": [135.4968, 34.6625, 135.536, 34.695],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Chuo, Osaka)",
+      "proxy": true
+    },
+    {
+      "id": "jp-osaka-kita-lod2",
+      "kind": "buildings_3d",
+      "protocol": "3d-tiles",
+      "url": "https://assets.cms.plateau.reearth.io/assets/92/1459fa-4102-4cfe-a56f-6fe5c7764178/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27127_kita-ku_lod2/tileset.json",
+      "bbox": [135.4771, 34.6855, 135.5222, 34.72],
+      "minZoom": 15,
+      "maxZoom": 22,
+      "priority": 100,
+      "geometryType": "buildings",
+      "appearance": "textured",
+      "modes": ["map", "satellite"],
+      "vertical": {
+        "datum": "orthometric",
+        "heightOffsetMeters": 0,
+        "terrainClamp": false
+      },
+      "attribution": "© MLIT PLATEAU (Kita, Osaka)",
       "proxy": true
     }
   ]

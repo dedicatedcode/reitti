@@ -553,7 +553,7 @@ public class TileProxyController {
             node.put("url", enhancementTileTemplate(request, dataset.id()) + "{z}/{x}/{y}." + format);
             node.put("proxied", true);
         } else if (dataset.isBuildings3d() && dataset.proxyEnabled()) {
-            node.put("url", enhancement3dBaseUrl(request, dataset.id()) + "tileset.json");
+            node.put("url", enhancement3dBaseUrl(request, dataset.id()) + extract3dRootFileName(dataset.url()));
             node.put("proxied", true);
         } else {
             node.put("url", dataset.url());
@@ -615,6 +615,23 @@ public class TileProxyController {
 
     private String enhancement3dBaseUrl(HttpServletRequest request, String datasetId) {
         return RequestHelper.getBaseUrl(request) + "/api/v1/tiles/enhancements/" + datasetId + "/3dtiles/";
+    }
+
+    private static String extract3dRootFileName(String url) {
+        if (!StringUtils.hasText(url)) {
+            return "tileset.json";
+        }
+        try {
+            String path = URI.create(url).getPath();
+            if (path != null) {
+                int idx = path.lastIndexOf('/');
+                String file = idx >= 0 ? path.substring(idx + 1) : path;
+                if (StringUtils.hasText(file)) {
+                    return file;
+                }
+            }
+        } catch (Exception ignored) {}
+        return "tileset.json";
     }
 
     private String contentTypeFor3dTiles(String path) {
