@@ -56,7 +56,7 @@ public class GeoJsonApiController {
                     geoJsonExportService.generateGeoJsonContentStreaming(
                             user,
                             ZonedDateTime.of(start.atStartOfDay(), ZoneId.of("UTC")).toInstant(),
-                            ZonedDateTime.of(end.atStartOfDay(), ZoneId.of("UTC")).toInstant(),
+                            ZonedDateTime.of(end.plusDays(1).atStartOfDay(), ZoneId.of("UTC")).toInstant(),
                             requestedDevice,
                             writer);
                 } catch (Exception e) {
