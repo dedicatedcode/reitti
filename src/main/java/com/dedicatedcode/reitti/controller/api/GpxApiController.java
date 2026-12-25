@@ -55,7 +55,7 @@ public class GpxApiController {
                     gpxExportService.generateGpxContentStreaming(user,
                                                                  requestedDevice,
                                                                  ZonedDateTime.of(start.atStartOfDay(), ZoneId.of("UTC")).toInstant(),
-                                                                 ZonedDateTime.of(end.atStartOfDay(), ZoneId.of("UTC")).toInstant(),
+                                                                 ZonedDateTime.of(end.plusDays(1).atStartOfDay(), ZoneId.of("UTC")).toInstant(),
                                                                  writer);
                 } catch (Exception e) {
                     throw new RuntimeException("Error generating GPX file", e);

@@ -34,7 +34,7 @@ public class GpxExportService {
      * @param user     the user whose location data will be exported
      * @param device   the device to export data for, or {@code null} for the main device
      * @param start    the start time of the export range
-     * @param end      the end time of the export range
+     * @param end      the end time of the export range (exclusive)
      * @param writer   the writer to which the GPX content will be streamed
      * @throws IOException if an I/O error occurs during writing
      */
@@ -53,8 +53,11 @@ public class GpxExportService {
         // Stream location points in batches to avoid loading all into memory
         Instant currentDate = start;
 
-        while (!currentDate.isAfter(end)) {
+        while (currentDate.isBefore(end)) {
             Instant nextDate = currentDate.plus(1, ChronoUnit.DAYS);
+            if (nextDate.isAfter(end)) {
+                nextDate = end;
+            }
 
             List<SourceLocationPoint> points = locationPointJdbcService.findByUserAndTimestampBetweenOrderByTimestampAsc(user, device, currentDate, nextDate, true, true);
 
