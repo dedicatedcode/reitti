@@ -182,22 +182,71 @@ class LocationDataAccessIntegrationTest {
 
     @Test
     void liveLinkReadsTodayVisitsButNotOtherRanges() throws Exception {
-        RequestPostProcessor link = magicLink(owner, MagicLinkAccessLevel.ONLY_LIVE);
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         String yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();
 
+        for (MagicLinkAccessLevel level : List.of(MagicLinkAccessLevel.ONLY_LIVE, MagicLinkAccessLevel.ONLY_LIVE_WITH_PHOTOS)) {
+            RequestPostProcessor link = magicLink(owner, level);
+
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("startDate", today + "T00:00:00")
+                                    .param("endDate", today + "T23:59:59")
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("date", today)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("startDate", yesterday + "T00:00:00")
+                                    .param("endDate", yesterday + "T23:59:59")
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("date", yesterday)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("date", yesterday)
+                                    .param("startDate", today)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("date", yesterday)
+                                    .param("endDate", today)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
+                                    .param("startDate", today)
+                                    .param("endDate", yesterday)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/visits")
+                                    .param("date", yesterday)
+                                    .param("startDate", today)
+                                    .param("timezone", "UTC")
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v2/locations/metadata/{userId}", owner.getId())
+                                    .param("start", today)
+                                    .param("end", yesterday)
+                                    .with(link))
+                    .andExpect(status().isForbidden());
+        }
+
         mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
-                                .param("startDate", today + "T00:00:00")
-                                .param("endDate", today + "T23:59:59")
+                                .param("startDate", today)
+                                .param("endDate", yesterday)
                                 .param("timezone", "UTC")
-                                .with(link))
-                .andExpect(status().isOk());
-        mockMvc.perform(get("/api/v1/visits/{userId}", owner.getId())
-                                .param("startDate", yesterday + "T00:00:00")
-                                .param("endDate", yesterday + "T23:59:59")
-                                .param("timezone", "UTC")
-                                .with(link))
-                .andExpect(status().isForbidden());
+                                .with(user(owner)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

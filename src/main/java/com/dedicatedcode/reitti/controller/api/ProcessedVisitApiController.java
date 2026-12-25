@@ -9,6 +9,7 @@ import com.dedicatedcode.reitti.model.security.MagicLinkAccessLevel;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.repository.ProcessedVisitJdbcService;
 import com.dedicatedcode.reitti.service.PlaceNameResolver;
+import com.dedicatedcode.reitti.service.processing.TimeRange;
 import com.dedicatedcode.reitti.service.security.DataAccessGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,10 +18,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -64,31 +64,17 @@ public class ProcessedVisitApiController {
                                                 @RequestParam(required = false, defaultValue = "UTC") String timezone) {
         try {
             ZoneId userTimezone = ZoneId.of(timezone);
-            Instant startOfRange = null;
-            Instant endOfRange = null;
+            String rangeStartInput;
+            String rangeEndInput;
 
             // Support both single date and date range
             if (startDate != null && endDate != null) {
-                // First try to parse them as date time
-                try {
-                    LocalDateTime startTimestamp = LocalDateTime.parse(startDate);
-                    LocalDateTime endTimestamp = LocalDateTime.parse(endDate);
-                    startOfRange = startTimestamp.atZone(userTimezone).toInstant();
-                    endOfRange = endTimestamp.atZone(userTimezone).toInstant();
-                } catch (DateTimeParseException ignored) {
-                }
-
-                if (startOfRange == null && endOfRange == null) {
-                    LocalDate selectedStartDate = LocalDate.parse(startDate);
-                    LocalDate selectedEndDate = LocalDate.parse(endDate);
-                    startOfRange = selectedStartDate.atStartOfDay(userTimezone).toInstant();
-                    endOfRange = selectedEndDate.plusDays(1).atStartOfDay(userTimezone).toInstant().minusMillis(1);
-                }
+                rangeStartInput = startDate;
+                rangeEndInput = endDate;
             } else if (date != null) {
                 // Single date mode (backward compatibility)
-                LocalDate selectedDate = LocalDate.parse(date);
-                startOfRange = selectedDate.atStartOfDay(userTimezone).toInstant();
-                endOfRange = selectedDate.plusDays(1).atStartOfDay(userTimezone).toInstant().minusMillis(1);
+                rangeStartInput = date;
+                rangeEndInput = date;
             } else {
                 return ResponseEntity.badRequest().body(Map.of(
                     "error", "Either 'date' or both 'startDate' and 'endDate' must be provided"
@@ -101,14 +87,12 @@ public class ProcessedVisitApiController {
                                                 MagicLinkAccessLevel.FULL_ACCESS,
                                                 MagicLinkAccessLevel.ONLY_LIVE,
                                                 MagicLinkAccessLevel.ONLY_LIVE_WITH_PHOTOS);
-            String rangeStartInput = startDate != null ? startDate : date;
-            String rangeEndInput = endDate != null ? endDate : date;
-            this.dataAccessGuard.loadTimeRange(user, rangeStartInput, rangeEndInput, userTimezone);
+            TimeRange range = this.dataAccessGuard.loadTimeRange(user, rangeStartInput, rangeEndInput, userTimezone);
 
             // Fetch processed visits in the time range
             List<ProcessedVisit> visits = processedVisitJdbcService.findByUserAndTimeOverlap(
-                userToFetchDataFrom, startOfRange, endOfRange);
-            Instant nameAt = endOfRange;
+                userToFetchDataFrom, range.start(), range.end());
+            Instant nameAt = range.end();
 
             // Group visits by place and create response
             Map<SignificantPlace, List<ProcessedVisit>> visitsByPlace = visits.stream()
@@ -156,11 +140,11 @@ public class ProcessedVisitApiController {
 
             return ResponseEntity.ok(new ProcessedVisitResponse(placeSummaries));
             
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException | IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of(
                 "error", "Invalid date format. Expected format: YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS"
             ));
-        } catch (ForbiddenException e) {
+        } catch (ForbiddenException | ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
             logger.error("Error fetching processed visits", e);
