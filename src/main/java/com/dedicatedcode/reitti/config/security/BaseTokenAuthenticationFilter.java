@@ -6,6 +6,7 @@ import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.service.ApiTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -81,7 +82,9 @@ public abstract class BaseTokenAuthenticationFilter extends OncePerRequestFilter
             );
 
             trackApiTokenUsage(request, requestedToken);
-            SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authenticationToken);
+            SecurityContextHolder.setContext(context);
         } else {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return true;

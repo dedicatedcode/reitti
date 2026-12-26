@@ -5,7 +5,7 @@
 </head>
 <body>
 
-<div th:fragment="transport-mode-dialog" class="transport-mode-dialog">
+<div th:fragment="transport-mode-dialog" class="transport-mode-dialog" data-testid="transport-mode-dialog">
     <h2 th:text="#{timeline.trip.transport.edit.headline}">Edit Transport Modes</h2>
     <form th:action="@{/timeline/trips/{id}/transport-modes(id=${tripId})}" method="POST">
         <input type="hidden" name="returnUrl" th:value="${returnUrl}">
@@ -18,7 +18,7 @@
                         <span th:text="'- ' + ${#temporals.format(tripStartTime.plusSeconds(segment.offsetSeconds() + segment.durationSeconds()), 'HH:mm')}">14:05</span>
                     </label>
                     <div class="transport-mode-row">
-                        <select th:name="${'segments[' + iterStat.index + '].transportMode'}" required>
+                        <select th:name="${'segments[' + iterStat.index + '].transportMode'}" data-testid="transport-mode-select" required>
                             <option th:each="mode : ${availableTransportModes}"
                                     th:value="${mode}"
                                     th:text="#{${'transportation.mode.' + mode + '.name'}}"
@@ -37,7 +37,7 @@
             </th:block>
         </th:block>
         <div class="form-buttons">
-            <button type="submit" class="btn btn-primary" th:text="#{form.save.changes}">Save Changes</button>
+            <button type="submit" class="btn btn-primary" data-testid="transport-mode-save" th:text="#{form.save.changes}">Save Changes</button>
             <button type="button" class="btn btn-secondary" onclick="closeTransportModeOverlay()" th:text="#{form.cancel}">Cancel</button>
         </div>
     </form>

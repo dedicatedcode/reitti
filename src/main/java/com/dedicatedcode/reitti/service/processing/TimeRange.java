@@ -28,7 +28,7 @@ public record TimeRange(Instant start, Instant end) implements Serializable {
     }
 
     public boolean contains(TimeRange o) {
-        if (this.equals(empty())) {
+        if (this.equals(empty()) || o == null || o.equals(empty()) || o.start.isAfter(o.end)) {
             return false;
         }
 

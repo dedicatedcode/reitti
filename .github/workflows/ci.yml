@@ -70,3 +70,56 @@ jobs:
         uses: ./.github/actions/save-maven-cache
         with:
           key: ${{ steps.setup.outputs.cache-key }}
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Maven
+        uses: ./.github/actions/setup-maven
+        with:
+          seed: 'false'
+
+      - name: Read Playwright version
+        id: playwright-version
+        run: |
+          VERSION=$(sed -n 's|.*<playwright.version>\(.*\)</playwright.version>.*|\1|p' pom.xml)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium and OS dependencies
+        run: |
+          mvn -B --no-transfer-progress test-compile exec:java \
+            -Dexec.classpathScope=test \
+            -Dexec.mainClass=com.microsoft.playwright.CLI \
+            -Dexec.args="install chromium"
+          sudo env "PATH=$PATH" "JAVA_HOME=$JAVA_HOME" mvn -B -o --no-transfer-progress \
+            -s "$HOME/.m2/settings.xml" \
+            -Dmaven.repo.local="$HOME/.m2/repository" \
+            exec:java \
+            -Dexec.classpathScope=test \
+            -Dexec.mainClass=com.microsoft.playwright.CLI \
+            -Dexec.args="install-deps chromium"
+
+      - name: Run E2E smoke tests
+        run: mvn -B --no-transfer-progress test-compile failsafe:integration-test failsafe:verify -Pe2e
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+          SPRING_PROFILES_ACTIVE: test,ci
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Upload Playwright failure traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: target/playwright-traces/
+          retention-days: 14

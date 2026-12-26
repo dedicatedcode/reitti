@@ -11,6 +11,7 @@
     <div class="block-type-grid">
         <button type="button" 
                 class="block-type-option"
+                data-testid="block-type-text"
                 th:attr="hx-get=@{/memories/{id}/blocks/new(id=${memoryId}, type='TEXT', position=${position})}"
                 hx-target=".block-type-selection"
                 hx-vals="js:{timezone: getUserTimezone()}"
@@ -21,6 +22,7 @@
 
         <button type="button"
                 class="block-type-option"
+                data-testid="block-type-visit"
                 th:attr="hx-get=@{/memories/{id}/blocks/new(id=${memoryId}, type='VISIT_CLUSTER', position=${position})}"
                 hx-target=".block-type-selection"
                 hx-vals="js:{timezone: getUserTimezone()}"
@@ -88,7 +90,7 @@
                     hx-target=".block-form"
                     hx-swap="delete"
                     th:text="#{memory.block.cancel}">Cancel</button>
-            <button type="submit" class="btn btn-primary" th:text="#{memory.block.create}">Save Block</button>
+            <button type="submit" class="btn btn-primary" data-testid="text-block-save" th:text="#{memory.block.create}">Save Block</button>
         </div>
     </form>
 </div>
@@ -114,7 +116,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="visit : ${availableVisits}">
+                <tr th:each="visit : ${availableVisits}" data-testid="visit-block-row">
                     <td>
                         <input type="checkbox"
                                name="selectedParts"
@@ -340,7 +342,7 @@
                 <option th:attr="hx-get=@{'/memories/' + (${year} == 'all' ? '' : 'year/') + ${year} + '?sortBy=createdAt&sortOrder=asc'}" th:selected="${sortBy == 'createdAt' && sortOrder == 'asc'}" th:text="#{sort.option.created.oldest}">Created (Oldest First)</option>
             </select>
         </div>
-        <button th:attr="hx-get=@{/memories/new(year=${year})}" hx-target=".settings-content-area" class="btn btn-primary" th:title="#{memory.form.create}">Create Memory</button>
+        <button data-testid="memories-create-btn" th:attr="hx-get=@{/memories/new(year=${year})}" hx-target=".settings-content-area" class="btn btn-primary" th:title="#{memory.form.create}">Create Memory</button>
     </div>
 
     <div th:if="${memories.isEmpty()}" class="empty-state">

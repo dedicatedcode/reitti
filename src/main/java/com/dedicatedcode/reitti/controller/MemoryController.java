@@ -343,6 +343,10 @@ public class MemoryController {
 
     @GetMapping("/{id}/blocks/select-type")
     public String selectBlockType(@AuthenticationPrincipal User user, @PathVariable Long id, @RequestParam(defaultValue = "-1") int position, Model model) {
+        Memory memory = verifyUserHasAccessToMemory(user, id);
+        if (!canEdit(memory, user)) {
+            throw new ForbiddenException("You are not allowed to edit this memory");
+        }
         model.addAttribute("memoryId", id);
         model.addAttribute("position", position);
         return "memories/fragments :: block-type-selection";
@@ -375,7 +379,10 @@ public class MemoryController {
                                @RequestParam(required = false, defaultValue = "UTC") ZoneId timezone,
                                Model model) {
 
-        Memory memory = memoryService.getMemoryById(user, id).orElseThrow(() -> new IllegalArgumentException("Memory not found"));
+        Memory memory = verifyUserHasAccessToMemory(user, id);
+        if (!canEdit(memory, user)) {
+            throw new ForbiddenException("You are not allowed to edit this memory");
+        }
 
         model.addAttribute("memoryId", id);
         model.addAttribute("position", position);
