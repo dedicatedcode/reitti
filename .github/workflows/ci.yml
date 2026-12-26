@@ -86,7 +86,7 @@ jobs:
       - name: Read Playwright version
         id: playwright-version
         run: |
-          VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=playwright.version)
+          VERSION=$(sed -n 's|.*<playwright.version>\(.*\)</playwright.version>.*|\1|p' pom.xml)
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright Chromium
@@ -101,8 +101,10 @@ jobs:
             -Dexec.classpathScope=test \
             -Dexec.mainClass=com.microsoft.playwright.CLI \
             -Dexec.args="install chromium"
-          sudo env "PATH=$PATH" "JAVA_HOME=$JAVA_HOME" mvn -B -o --no-transfer-progress exec:java \
+          sudo env "PATH=$PATH" "JAVA_HOME=$JAVA_HOME" mvn -B -o --no-transfer-progress \
+            -s "$HOME/.m2/settings.xml" \
             -Dmaven.repo.local="$HOME/.m2/repository" \
+            exec:java \
             -Dexec.classpathScope=test \
             -Dexec.mainClass=com.microsoft.playwright.CLI \
             -Dexec.args="install-deps chromium"

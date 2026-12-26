@@ -50,30 +50,14 @@ runs:
         mkdir -p ~/.m2
         cat <<'EOF' > ~/.m2/settings.xml
         <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
-          <profiles>
-            <profile>
+          <mirrors>
+            <mirror>
               <id>google-maven-central</id>
-              <repositories>
-                <repository>
-                  <id>google-maven-central</id>
-                  <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                  <releases><enabled>true</enabled></releases>
-                  <snapshots><enabled>false</enabled></snapshots>
-                </repository>
-              </repositories>
-              <pluginRepositories>
-                <pluginRepository>
-                  <id>google-maven-central</id>
-                  <url>https://maven-central.storage-download.googleapis.com/maven2</url>
-                  <releases><enabled>true</enabled></releases>
-                  <snapshots><enabled>false</enabled></snapshots>
-                </pluginRepository>
-              </pluginRepositories>
-            </profile>
-          </profiles>
-          <activeProfiles>
-            <activeProfile>google-maven-central</activeProfile>
-          </activeProfiles>
+              <name>Google Maven Central Mirror</name>
+              <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+              <mirrorOf>central</mirrorOf>
+            </mirror>
+          </mirrors>
         </settings>
         EOF
         echo "MAVEN_ARGS=-Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=3000 -Daether.connector.http.retryHandler.intervalMax=30000" >> "$GITHUB_ENV"
