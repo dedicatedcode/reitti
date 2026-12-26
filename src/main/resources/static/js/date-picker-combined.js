@@ -1084,6 +1084,16 @@ class DatePicker {
 
         el.classList.add('timeband-item');
         el.dataset.time = String(itemData.date.getTime());
+        const year = itemData.date.getFullYear();
+        const month = String(itemData.date.getMonth() + 1).padStart(2, '0');
+        const day = String(itemData.date.getDate()).padStart(2, '0');
+        if (itemData.type === TIMEBANDS.YEAR) {
+            el.dataset.date = String(year);
+        } else if (itemData.type === TIMEBANDS.MONTH) {
+            el.dataset.date = `${year}-${month}`;
+        } else {
+            el.dataset.date = `${year}-${month}-${day}`;
+        }
         if (index != null) el.dataset.idx = String(index);
         this.#itemByTime.set(itemData.date.getTime(), itemData);
     }

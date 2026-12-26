@@ -28,6 +28,7 @@
                         <button th:hx-get="@{'/settings/visit-sensitivity/edit/' + ${config.getId()}}"
                                 hx-target="#edit-form"
                                 hx-vals='js:{"timezone": getUserTimezone()}'
+                                data-testid="visit-sensitivity-edit"
                                 class="btn btn-primary"
                                 th:text="#{visit.sensitivity.edit}">Edit</button>
                         <button th:hx-delete="@{'/settings/visit-sensitivity/' + ${config.getId()}}"

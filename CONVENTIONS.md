@@ -5,3 +5,6 @@
 - when creating tests for classes, prefer the @IntegrationTest instead of mocking
 - all rules presented here are soft rules. We try to follow them but are also allowed to break them if needed
 - we are using maven for building the project
+- browser E2E smoke tests use `@E2ETest` + `BrowserTestBase` (`*E2ETest.java`, run via `mvn test-compile failsafe:integration-test failsafe:verify -Pe2e`, excluded from `mvn test`)
+- in E2E tests, select elements via `data-testid` or semantic `data-*` attributes (e.g. `data-date`), never by localized visible text, and always seed explicit UTC `Instant` timestamps
+- for local E2E debugging, pass `-De2e.headed=true -De2e.slowMo=250` or set `PWDEBUG=1`; failure traces are written to `target/playwright-traces/`
