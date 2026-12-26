@@ -1,6 +1,10 @@
 package com.dedicatedcode.reitti;
 
+import com.dedicatedcode.reitti.model.Language;
 import com.dedicatedcode.reitti.model.Role;
+import com.dedicatedcode.reitti.model.TimeDisplayMode;
+import com.dedicatedcode.reitti.model.TimeMode;
+import com.dedicatedcode.reitti.model.UnitSystem;
 import com.dedicatedcode.reitti.model.devices.Device;
 import com.dedicatedcode.reitti.model.geo.*;
 import com.dedicatedcode.reitti.model.security.ApiToken;
@@ -90,6 +94,23 @@ public class TestingService {
 
     public User randomUser() {
         return this.userService.createNewUser("test-user_" + UUID.randomUUID(),"Test User", null, null);
+    }
+
+    public User randomUserWithPassword(String rawPassword) {
+        return this.userService.createNewUser(
+                "test-user_" + UUID.randomUUID(),
+                "Test User",
+                rawPassword,
+                Role.USER,
+                UnitSystem.METRIC,
+                Language.EN,
+                null,
+                null,
+                null,
+                TimeDisplayMode.DEFAULT,
+                TimeMode.TWENTY_FOUR_HOUR,
+                "#f1ba63"
+        );
     }
 
     public User randomAdmin() {

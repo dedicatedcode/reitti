@@ -6,19 +6,14 @@ import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.model.security.UserSharing;
 import com.dedicatedcode.reitti.repository.UserJdbcService;
 import com.dedicatedcode.reitti.repository.UserSharingJdbcService;
-import com.dedicatedcode.reitti.service.TimeUtil;
 import com.dedicatedcode.reitti.service.integration.ImmichIntegrationService;
+import com.dedicatedcode.reitti.service.processing.TimeRange;
 import com.dedicatedcode.reitti.service.security.DataAccessGuard;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -56,8 +51,8 @@ public class ImmichPhotoApiController {
         }
 
         ZoneId timezoneId = ZoneId.of(timezone);
-        this.dataAccessGuard.loadTimeRange(user, startDate, endDate, timezoneId);
-        List<PhotoResponse> photos = immichIntegrationService.searchPhotosForRange(photoOwner, parseInstant(startDate, timezoneId, false), parseInstant(endDate, timezoneId, true));
+        TimeRange range = this.dataAccessGuard.loadTimeRange(user, startDate, endDate, timezoneId);
+        List<PhotoResponse> photos = immichIntegrationService.searchPhotosForRange(photoOwner, range.start(), range.end());
         if (!photoOwner.getId().equals(user.getId())) {
             photos.forEach(photo -> photo.setShared(true));
         }
@@ -125,16 +120,6 @@ public class ImmichPhotoApiController {
         }
 
         return userJdbcService.findById(userId).orElse(null);
-    }
-
-    private Instant parseInstant(String input, ZoneId timezone, boolean end) {
-        try {
-            return LocalDateTime.parse(input).atZone(timezone).toInstant();
-        } catch (DateTimeParseException ignored) {
-        }
-        LocalDate date = LocalDate.parse(input);
-        return end ? TimeUtil.endOfDay(date, timezone, LocalTime.MIDNIGHT)
-                   : TimeUtil.startOfDay(date, timezone, LocalTime.MIDNIGHT);
     }
 
 }

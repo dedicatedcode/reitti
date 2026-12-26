@@ -14,6 +14,7 @@
                         th:title="#{visit.sensitivity.mode.simple.description}">Simple</button>
                 <button type="button" 
                         th:class="${mode == 'advanced' ? 'btn active' : 'btn'}"
+                        data-testid="visit-sensitivity-mode-advanced"
                         th:hx-get="@{${configurationForm.id != null ? '/settings/visit-sensitivity/edit/' + configurationForm.id + '?new-mode=advanced' : '/settings/visit-sensitivity/new?new-mode=advanced'}}"
                         hx-target="#edit-form"
                         hx-include="#configuration-form"
@@ -167,7 +168,7 @@
                     hx-include="#configuration-form"
                     class="btn btn-info"
                     th:text="#{visit.sensitivity.preview}">Preview</button>
-            <button type="submit" class="btn btn-success" th:text="#{visit.sensitivity.save}">Save</button>
+            <button type="submit" class="btn btn-success" data-testid="visit-sensitivity-save" th:text="#{visit.sensitivity.save}">Save</button>
             <button type="button" 
                     th:hx-get="@{/settings/visit-sensitivity}"
                     hx-target="body"

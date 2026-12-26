@@ -151,6 +151,8 @@
             </div>
             </div>
             <div th:unless="${entry.aggregated}" th:class="|timeline-entry ${entry.type.name().toLowerCase()}|"
+                 data-testid="timeline-entry"
+                 th:data-entry-type="${entry.type.name()}"
                  th:id="${'timeline-entry-' + entry.resourceId}"
                  th:data-id="${entry.id}"
                  th:data-lat="${entry.place?.latitudeCentroid}"
@@ -188,6 +190,7 @@
                             <span class="place-name" th:text="#{timeline.trip}">Trip</span>
                             <div th:if="${entry.editable}" class="place-actions">
                                 <a class="lni lni-pencil-1 edit-icon"
+                                   data-testid="timeline-trip-edit-transport"
                                    th:hx-get="@{/timeline/trips/transport-mode-dialog/{id}(id=${entry.resourceId})}"
                                    hx-vals='js:{"timezone": getUserTimezone(), "nameAt": rangeEndDate(), returnUrl: window.location.href}'
                                    hx-target="#transport-mode-overlay-content"

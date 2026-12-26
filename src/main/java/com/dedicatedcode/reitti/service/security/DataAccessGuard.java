@@ -63,16 +63,19 @@ public class DataAccessGuard {
 
 
     public TimeRange loadTimeRange(User user, String start, String end, ZoneId timezone) {
+        TimeRange requested = TimeRange.of(parseInstant(start, timezone, false), parseInstant(end, timezone, true));
         if (!(user instanceof TokenUser)) {
-            return TimeRange.of(parseInstant(start, timezone, false), parseInstant(end, timezone, true));
+            if (requested.start().isAfter(requested.end())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time must not be after end time");
+            }
+            return requested;
         } else {
             MagicLinkAccessLevel accessLevel = accessLevel((TokenUser) user).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-            TimeRange allowed =  switch (accessLevel) {
+            TimeRange allowed = switch (accessLevel) {
                 case FULL_ACCESS -> TimeRange.unbound();
                 case ONLY_LIVE, ONLY_LIVE_WITH_PHOTOS, ONLY_LAST_LOCATION -> today(user, timezone);
                 case MEMORY_VIEW_ONLY, MEMORY_EDIT_ACCESS -> memoryRange((TokenUser) user);
             };
-            TimeRange requested = TimeRange.of(parseInstant(start, timezone, false), parseInstant(end, timezone, true));
 
             if (allowed.contains(requested)) {
                 return requested;

@@ -37,7 +37,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.dedicatedcode.reitti.model.Role.ADMIN;
 import static com.dedicatedcode.reitti.model.Role.USER;
@@ -77,11 +79,7 @@ public class MemoryBlockController {
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
 
-        MemoryBlock block = memoryService.getBlockById(user, blockId)
-                .orElseThrow(() -> new IllegalArgumentException("Block not found"));
-        if (!block.getMemoryId().equals(memoryId)) {
-            throw new IllegalArgumentException("Block does not belong to this memory");
-        }
+        requireBlock(memory, user, blockId);
 
         memoryService.deleteBlock(user, blockId);
         
@@ -104,9 +102,8 @@ public class MemoryBlockController {
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
 
-        MemoryBlock block = memoryService.getBlockById(user, blockId)
-                .orElseThrow(() -> new IllegalArgumentException("Block not found"));
-        
+        MemoryBlock block = requireBlock(memory, user, blockId);
+
         model.addAttribute("memoryId", memoryId);
         model.addAttribute("block", block);
 
@@ -171,6 +168,7 @@ public class MemoryBlockController {
         Memory memory = memoryService.getMemoryById(user, memoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyAccess(memory, user);
+        requireBlock(memory, user, blockId);
         model.addAttribute("memory", memory);
         model.addAttribute("blocks", List.of(this.memoryService.getBlock(user, timezone, memoryId, blockId).orElseThrow(() -> new IllegalArgumentException("Block not found"))));
         model.addAttribute("isOwner", isOwner(memory, user));
@@ -193,9 +191,14 @@ public class MemoryBlockController {
         Memory memory = memoryService.getMemoryById(user, memoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
+        requireBlock(memory, user, blockId);
 
         MemoryClusterBlock block = memoryService.getClusterBlock(user, blockId)
                 .orElseThrow(() -> new IllegalArgumentException("Cluster block not found"));
+        verifyPartsSelectable(memory, user, block.getType(), selectedParts.stream()
+                .filter(part -> !part.startsWith("m-"))
+                .map(part -> Long.parseLong(part.substring(part.lastIndexOf("-") + 4)))
+                .toList());
 
         List<Long> partIds = new ArrayList<>();
         if (block.getType() == BlockType.CLUSTER_TRIP) {
@@ -273,6 +276,7 @@ public class MemoryBlockController {
         Memory memory = memoryService.getMemoryById(user, memoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
+        verifyPartsSelectable(memory, user, type, selectedParts);
         MemoryClusterBlock clusterBlock = memoryService.createClusterBlock(user,memory, title, position, type, selectedParts);
         model.addAttribute("memory", memory);
         model.addAttribute("blocks", List.of(this.memoryService.getBlock(user, timezone, memoryId, clusterBlock.getBlockId()).orElseThrow(() -> new IllegalArgumentException("Block not found"))));
@@ -292,6 +296,7 @@ public class MemoryBlockController {
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
 
         verifyEditAccess(memory, user);
+        blockIds.forEach(blockId -> requireBlock(memory, user, blockId));
         memoryService.reorderBlocks(user, memoryId, blockIds);
         return "redirect:/memories/" + memoryId;
     }
@@ -332,6 +337,7 @@ public class MemoryBlockController {
         Memory memory = memoryService.getMemoryById(user, memoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
+        requireBlock(memory, user, blockId);
 
         MemoryBlockText textBlock = memoryService.getTextBlock(user, blockId)
                 .orElseThrow(() -> new IllegalArgumentException("Text block not found"));
@@ -392,6 +398,7 @@ public class MemoryBlockController {
         Memory memory = memoryService.getMemoryById(user, memoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Memory not found"));
         verifyEditAccess(memory, user);
+        requireBlock(memory, user, blockId);
 
         MemoryBlockImageGallery imageBlock = memoryService.getImagesForBlock(user, blockId);
         List<MemoryBlockImageGallery.GalleryImage> imageBlocks = new ArrayList<>();
@@ -512,6 +519,29 @@ public class MemoryBlockController {
             if (!tokenUser.grantsAccessTo(MagicLinkResourceType.MEMORY, memory.getId())) {
                 throw new PageNotFoundException("Memory not found");
             }
+        }
+    }
+
+    private MemoryBlock requireBlock(Memory memory, User user, Long blockId) {
+        return memoryService.getBlockById(user, blockId)
+                .filter(block -> block.getMemoryId().equals(memory.getId()))
+                .orElseThrow(() -> new PageNotFoundException("Block not found"));
+    }
+
+    private void verifyPartsSelectable(Memory memory, User user, BlockType type, List<Long> partIds) {
+        if (!(user instanceof TokenUser) || partIds.isEmpty()) {
+            return;
+        }
+        Instant end = memory.getEndDate() != null ? memory.getEndDate() : Instant.now();
+        Set<Long> selectableIds = switch (type) {
+            case CLUSTER_VISIT -> processedVisitJdbcService.findByUserAndTimeOverlap(user, memory.getStartDate(), end)
+                    .stream().map(ProcessedVisit::getId).collect(Collectors.toSet());
+            case CLUSTER_TRIP -> tripJdbcService.findByUserAndTimeOverlap(user, memory.getStartDate(), end)
+                    .stream().map(Trip::getId).collect(Collectors.toSet());
+            default -> throw new IllegalArgumentException("Invalid block type");
+        };
+        if (!selectableIds.containsAll(partIds)) {
+            throw new ForbiddenException("Only visits and trips within the shared memory can be selected");
         }
     }
 

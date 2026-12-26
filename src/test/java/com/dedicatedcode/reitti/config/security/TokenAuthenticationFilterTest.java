@@ -5,21 +5,34 @@ import com.dedicatedcode.reitti.TestingService;
 import com.dedicatedcode.reitti.model.devices.Device;
 import com.dedicatedcode.reitti.model.security.ApiToken;
 import com.dedicatedcode.reitti.model.security.DeviceTokenUser;
+import com.dedicatedcode.reitti.model.security.MagicLinkAccessLevel;
 import com.dedicatedcode.reitti.model.security.User;
 import com.dedicatedcode.reitti.service.ApiTokenService;
+import com.dedicatedcode.reitti.service.MagicLinkTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @IntegrationTest
@@ -30,6 +43,9 @@ class TokenAuthenticationFilterTest {
 
     @Autowired
     private ApiTokenService apiTokenService;
+
+    @Autowired
+    private MagicLinkTokenService magicLinkTokenService;
 
     @Autowired
     private TestingService  testingService;
@@ -115,6 +131,84 @@ class TokenAuthenticationFilterTest {
                 .andExpect(status().is3xxRedirection());
         mockMvc.perform(get("/settings/user-management").header("Authorization", "Bearer " + token.getToken()))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void whenApiTokenUsedWithExistingUserSession_thenSessionAuthenticationIsNotOverwritten() throws Exception {
+        User bob = this.testingService.randomUser();
+        User admin = this.testingService.randomAdmin();
+        ApiToken adminToken = this.apiTokenService.getTokensForUser(admin).stream().findFirst().orElseThrow();
+
+        MockHttpSession bobSession = sessionFor(bob);
+
+        // Using another user's token via X-API-Token, Bearer, or ?token= must authenticate only the API request
+        mockMvc.perform(get("/api/test-endpoint")
+                                .session(bobSession)
+                                .header("X-API-Token", token.getToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Success " + user.getId() + " " + device.id()));
+
+        mockMvc.perform(get("/api/v1/reitti-integration/info").session(bobSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userInfo.username").value(bob.getUsername()));
+
+        mockMvc.perform(get("/settings/user-management").session(bobSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(bob.getUsername())))
+                .andExpect(content().string(not(containsString(user.getUsername()))));
+
+        mockMvc.perform(get("/api/test-endpoint")
+                                .session(bobSession)
+                                .header("Authorization", "Bearer " + adminToken.getToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/test-endpoint")
+                                .session(bobSession)
+                                .param("token", adminToken.getToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/settings/logging").session(bobSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/reitti-integration/info").session(bobSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userInfo.username").value(bob.getUsername()));
+    }
+
+    @Test
+    void whenApiTokenUsedWithMagicLinkSession_thenSessionIsNotElevated() throws Exception {
+        String rawMagicLink = magicLinkTokenService.createMapShareToken(
+                user, "last-loc", MagicLinkAccessLevel.ONLY_LAST_LOCATION, Instant.now().plus(1, ChronoUnit.DAYS));
+        MvcResult accessResult = mockMvc.perform(get("/access").param("mt", rawMagicLink))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        MockHttpSession magicLinkSession = (MockHttpSession) accessResult.getRequest().getSession(false);
+
+        mockMvc.perform(get("/settings/user-management").session(magicLinkSession))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/test-endpoint")
+                                .session(magicLinkSession)
+                                .param("token", token.getToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Success " + user.getId() + " " + device.id()));
+
+        mockMvc.perform(get("/api/test-endpoint")
+                                .session(magicLinkSession)
+                                .header("X-API-Token", token.getToken()))
+                .andExpect(status().isOk());
+
+        // Magic link session must still be restricted and must not gain web UI access
+        mockMvc.perform(get("/settings/user-management").session(magicLinkSession))
+                .andExpect(status().isForbidden());
+    }
+
+    private MockHttpSession sessionFor(User authenticatedUser) {
+        MockHttpSession session = new MockHttpSession();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(
+                authenticatedUser, null, authenticatedUser.getAuthorities()));
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        return session;
     }
 
     /**

@@ -146,19 +146,19 @@
         <div class="login-container">
         <h1>Reitti</h1>
         
-        <div th:if="${param.error}" class="error-message" th:text="#{login.invalid.credentials}">
+        <div th:if="${param.error}" class="error-message" data-testid="login-error" th:text="#{login.invalid.credentials}">
             Invalid username or password
         </div>
         
         <form th:action="@{/login}" method="post" th:if="${localLoginEnabled != null && localLoginEnabled}">
             <div class="form-group">
                 <label for="username" th:text="#{login.username}">Username</label>
-                <input type="text" id="username" name="username" required autofocus>
+                <input type="text" id="username" name="username" data-testid="login-username" required autofocus>
             </div>
             
             <div class="form-group">
                 <label for="password" th:text="#{login.password}">Password</label>
-                <input type="password" id="password" name="password" required>
+                <input type="password" id="password" name="password" data-testid="login-password" required>
             </div>
             
             <div class="form-group slide-reveal-container">
@@ -169,7 +169,7 @@
                 </label>
             </div>
             
-            <button type="submit" th:text="#{login.button}">Login</button>
+            <button type="submit" data-testid="login-submit" th:text="#{login.button}">Login</button>
         </form>
         <div th:if="${oidcEnabled != null && oidcEnabled}">
             <hr th:if="${localLoginEnabled != null && localLoginEnabled}" style="margin: 30px 0; border: none; border-top: 1px solid var(--color-highlight);">

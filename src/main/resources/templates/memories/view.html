@@ -48,6 +48,7 @@
                 <div>
                     <button type="button"
                             class="btn"
+                            data-testid="memory-edit-btn"
                             th:if="${canEdit}"
                             th:attr="hx-get=@{/memories/{id}/edit(id=${memory.id})}"
                             hx-target=".memory-header"
@@ -90,7 +91,7 @@
             </div>
 
             <div class="memory-details">
-                <h1 class="memory-date-range-large">
+                <h1 class="memory-date-range-large" data-testid="memory-title">
                     <span th:text="${memory.title}">Title</span>
                 </h1>
                 <p class="memory-description-large" th:if="${memory.description != null && !memory.description.isEmpty()}"
@@ -112,6 +113,7 @@
                 <div th:if="${canEdit}" class="add-block-spacer">
                     <button type="button"
                             class="btn btn-primary"
+                            data-testid="memory-add-first-block"
                             th:attr="hx-get=@{/memories/{id}/blocks/select-type(id=${memory.id}, position=0)}"
                             hx-target="closest .empty-blocks"
                             hx-swap="outerHTML">
@@ -120,7 +122,7 @@
                 </div>
             </div>
             <div class="blocks-list" id="blocksList">
-                <div th:fragment="view-block" th:each="block, iterStat : ${blocks}" class="memory-block" th:attr="data-block-id=${block.blockId}, data-block-type=${block.type.name()}">
+                <div th:fragment="view-block" th:each="block, iterStat : ${blocks}" class="memory-block" data-testid="memory-block" th:attr="data-block-id=${block.blockId}, data-block-type=${block.type.name()}">
                     <div class="block-content">
                         <div th:if="${block.type.name() == 'TEXT'}" class="text-block">
                             <div class="block-header" th:if="${block.headline != null && !block.headline.isEmpty()}">
@@ -400,6 +402,7 @@
                     <div th:if="${canEdit}" class="add-block-spacer">
                         <button type="button"
                                 class="btn btn-primary"
+                                data-testid="memory-add-block-after"
                                 th:attr="hx-get=@{/memories/{id}/blocks/select-type(id=${memory.id})},data-block-id=${block.blockId}"
                                 hx-target="closest .add-block-spacer"
                                 hx-swap="afterend"
