@@ -95,18 +95,24 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright Chromium and OS dependencies
         run: |
           mvn -B --no-transfer-progress test-compile exec:java \
             -Dexec.classpathScope=test \
             -Dexec.mainClass=com.microsoft.playwright.CLI \
-            -Dexec.args="install --with-deps chromium"
+            -Dexec.args="install chromium"
+          sudo env "PATH=$PATH" "JAVA_HOME=$JAVA_HOME" mvn -B -o --no-transfer-progress exec:java \
+            -Dmaven.repo.local="$HOME/.m2/repository" \
+            -Dexec.classpathScope=test \
+            -Dexec.mainClass=com.microsoft.playwright.CLI \
+            -Dexec.args="install-deps chromium"
 
       - name: Run E2E smoke tests
         run: mvn -B --no-transfer-progress test-compile failsafe:integration-test failsafe:verify -Pe2e
         env:
           DOCKER_HOST: unix:///var/run/docker.sock
           SPRING_PROFILES_ACTIVE: test,ci
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Upload Playwright failure traces
         if: failure()

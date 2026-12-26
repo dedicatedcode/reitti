@@ -380,7 +380,8 @@ public abstract class BrowserTestBase {
 
     private static synchronized Browser getBrowser() {
         if (sharedBrowser == null || !sharedBrowser.isConnected()) {
-            sharedPlaywright = Playwright.create();
+            sharedPlaywright = Playwright.create(new Playwright.CreateOptions()
+                    .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
             boolean headed = Boolean.parseBoolean(System.getProperty("e2e.headed", "false"))
                     || "1".equals(System.getenv("PWDEBUG"));
             double slowMo = Double.parseDouble(System.getProperty("e2e.slowMo", "0"));
@@ -394,7 +395,15 @@ public abstract class BrowserTestBase {
                             "--enable-unsafe-swiftshader",
                             "--disable-dev-shm-usage"
                     ));
-            sharedBrowser = sharedPlaywright.chromium().launch(launchOptions);
+            try {
+                sharedBrowser = sharedPlaywright.chromium().launch(launchOptions);
+            } catch (RuntimeException e) {
+                throw new IllegalStateException(
+                        "Failed to launch Playwright Chromium. Install it once with: " +
+                                "mvn exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args=\"install chromium\"",
+                        e
+                );
+            }
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
                     if (sharedBrowser != null) {
