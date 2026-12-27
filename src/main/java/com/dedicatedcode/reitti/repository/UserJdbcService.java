@@ -15,7 +15,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.temporal.Temporal;
 import java.util.List;
 import java.util.Optional;
 
@@ -96,7 +95,7 @@ public class UserJdbcService {
     }
     
     @Transactional(readOnly = true)
-    @Cacheable("users")
+    @Cacheable(value = "users", key = "'username:' + #username")
     public Optional<User> findByUsername(String username) {
         String sql = "SELECT id, username, password, display_name, role, profile_url, external_id, user_type, version FROM users WHERE username = ?";
         try {
@@ -107,7 +106,7 @@ public class UserJdbcService {
         }
     }
     @Transactional(readOnly = true)
-    @Cacheable("users")
+    @Cacheable(value = "users", key = "'externalId:' + #externalId")
     public Optional<User> findByExternalId(String externalId) {
         String sql = "SELECT id, username, password, display_name, role, profile_url, external_id, user_type, version FROM users WHERE external_id = ?";
         try {

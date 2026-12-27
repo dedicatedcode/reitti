@@ -511,6 +511,28 @@ public class UserSettingsControllerTest {
     }
 
     @Test
+    void updateUser_AsRegularUserNamedLikeAnAdminId_ShouldNotBeAbleToPromoteThemselves() throws Exception {
+        User admin = testingService.randomAdmin();
+        User currentUser = createTestUser(randomUsername(), "Test User", "password");
+        User session = currentUser.withUsername(admin.getId().toString());
+
+        userJdbcService.findById(admin.getId());
+
+        mockMvc.perform(post("/settings/users/update")
+                                .param("userId", currentUser.getId().toString())
+                                .param("username", currentUser.getUsername())
+                                .param("displayName", "Test User")
+                                .param("role", Role.ADMIN.toString())
+                                .param("preferred_language", "EN")
+                                .param("unit_system", UnitSystem.METRIC.toString())
+                                .param("color", "#dcae4a")
+                                .with(csrf())
+                                .with(user(session)));
+
+        assertThat(userJdbcService.findById(currentUser.getId()).orElseThrow().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
     void updateUser_AsAdmin_ShouldNotDemoteTheLastAdmin() throws Exception {
         User adminUser = userJdbcService.updateUser(createTestUser(randomUsername(), "Admin User", "password").withRole(Role.ADMIN));
         // temporarily make this the only admin
