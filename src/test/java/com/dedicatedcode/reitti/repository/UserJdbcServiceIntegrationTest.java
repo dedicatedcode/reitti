@@ -96,7 +96,7 @@ class UserJdbcServiceIntegrationTest {
         userJdbcService.findById(userId);
 
         // check cache is populated
-        assertNotNull(cacheManager.getCache("users").get(oldUsername, User.class));
+        assertNotNull(cacheManager.getCache("users").get("username:" + oldUsername, User.class));
         assertNotNull(cacheManager.getCache("users").get(userId, User.class));
 
         // update user
@@ -106,7 +106,7 @@ class UserJdbcServiceIntegrationTest {
         userJdbcService.updateUser(userToUpdate);
 
         // check cache is evicted
-        assertNull(cacheManager.getCache("users").get(oldUsername));
+        assertNull(cacheManager.getCache("users").get("username:" + oldUsername));
         assertNull(cacheManager.getCache("users").get(userId));
 
         // check that fetching new user works and populates cache
@@ -122,6 +122,22 @@ class UserJdbcServiceIntegrationTest {
         Optional<User> byNewUsername = userJdbcService.findByUsername(newUsername);
         assertTrue(byNewUsername.isPresent());
         assertEquals(newUsername, byNewUsername.get().getUsername());
-        assertNotNull(cacheManager.getCache("users").get(newUsername, User.class));
+        assertNotNull(cacheManager.getCache("users").get("username:" + newUsername, User.class));
+    }
+
+    @Test
+    void testUsernameThatLooksLikeAnIdIsNotMixedUpWithThatId() {
+        User other = userJdbcService.createUser(new User("other_" + UUID.randomUUID(), "Other User").withPassword("password").withExternalId("oidc:" + UUID.randomUUID()));
+        String otherId = other.getId().toString();
+        User numeric = userJdbcService.createUser(new User(otherId, "Numeric User").withPassword("password").withExternalId(other.getUsername()));
+
+        // each lookup below runs once with an empty cache and once after the others have filled it
+        for (int i = 0; i < 2; i++) {
+            assertEquals(other.getId(), userJdbcService.findById(other.getId()).orElseThrow().getId());
+            assertEquals(numeric.getId(), userJdbcService.findByUsername(otherId).orElseThrow().getId());
+            assertTrue(userJdbcService.findByExternalId(otherId).isEmpty());
+            assertEquals(other.getId(), userJdbcService.findByUsername(other.getUsername()).orElseThrow().getId());
+            assertEquals(numeric.getId(), userJdbcService.findByExternalId(other.getUsername()).orElseThrow().getId());
+        }
     }
 }
