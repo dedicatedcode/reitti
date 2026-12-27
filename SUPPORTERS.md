@@ -22,25 +22,29 @@ Thank you to everyone who supports Reitti.
 - @VMGPDev
 - @Xapitonov
 - @sdreger
-- @hckuo0112
 - @tmdqja75
+- @hckuo0112
 - @SantosSi
 - @albanobattistella
 - @sergeich
 - @adam0m
 - @hashworks
 - @claudiusbirdwhistle
-- @nilssonalex
+- @xyb
 - @Shreyashmajge
-- @Leppi83
-- @FreshImmuc
-- @subha0319
+- @nilssonalex
 - @wjansenw
+- @subha0319
+- @FreshImmuc
+- @Leppi83
 - @sieren
 - @Jonsen94
 - @jsixface
 - @AntiApple4life
 - @dragonfly8677
+- @Claniel
+- @MB512
+- @ArkaKhorchidian
 - @Terrance
 
 ## Become a supporter

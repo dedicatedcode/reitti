@@ -193,18 +193,6 @@
       ]
     },
     {
-      "name": "hckuo0112",
-      "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/6434679?v=4",
-      "github": "hckuo0112",
-      "links": [
-        {
-          "label": "GitHub",
-          "url": "https://github.com/hckuo0112"
-        }
-      ]
-    },
-    {
       "name": "tmdqja75",
       "tier": "contributor",
       "avatarUrl": "https://avatars.githubusercontent.com/u/56805019?v=4",
@@ -213,6 +201,18 @@
         {
           "label": "GitHub",
           "url": "https://github.com/tmdqja75"
+        }
+      ]
+    },
+    {
+      "name": "hckuo0112",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/6434679?v=4",
+      "github": "hckuo0112",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/hckuo0112"
         }
       ]
     },
@@ -289,14 +289,14 @@
       ]
     },
     {
-      "name": "nilssonalex",
+      "name": "xyb",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/10466408?v=4",
-      "github": "nilssonalex",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/153287?v=4",
+      "github": "xyb",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/nilssonalex"
+          "url": "https://github.com/xyb"
         }
       ]
     },
@@ -313,26 +313,26 @@
       ]
     },
     {
-      "name": "Leppi83",
+      "name": "nilssonalex",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/151251812?v=4",
-      "github": "Leppi83",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/10466408?v=4",
+      "github": "nilssonalex",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/Leppi83"
+          "url": "https://github.com/nilssonalex"
         }
       ]
     },
     {
-      "name": "FreshImmuc",
+      "name": "wjansenw",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/65733898?v=4",
-      "github": "FreshImmuc",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/25421739?v=4",
+      "github": "wjansenw",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/FreshImmuc"
+          "url": "https://github.com/wjansenw"
         }
       ]
     },
@@ -349,14 +349,26 @@
       ]
     },
     {
-      "name": "wjansenw",
+      "name": "FreshImmuc",
       "tier": "contributor",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/25421739?v=4",
-      "github": "wjansenw",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/65733898?v=4",
+      "github": "FreshImmuc",
       "links": [
         {
           "label": "GitHub",
-          "url": "https://github.com/wjansenw"
+          "url": "https://github.com/FreshImmuc"
+        }
+      ]
+    },
+    {
+      "name": "Leppi83",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/151251812?v=4",
+      "github": "Leppi83",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Leppi83"
         }
       ]
     },
@@ -417,6 +429,42 @@
         {
           "label": "GitHub",
           "url": "https://github.com/dragonfly8677"
+        }
+      ]
+    },
+    {
+      "name": "Claniel",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/63687337?v=4",
+      "github": "Claniel",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Claniel"
+        }
+      ]
+    },
+    {
+      "name": "MB512",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/29201724?v=4",
+      "github": "MB512",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/MB512"
+        }
+      ]
+    },
+    {
+      "name": "ArkaKhorchidian",
+      "tier": "contributor",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/81264936?v=4",
+      "github": "ArkaKhorchidian",
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/ArkaKhorchidian"
         }
       ]
     },
