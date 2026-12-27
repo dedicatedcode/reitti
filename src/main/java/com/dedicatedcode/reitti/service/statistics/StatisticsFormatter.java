@@ -1,5 +1,6 @@
 package com.dedicatedcode.reitti.service.statistics;
 
+import com.dedicatedcode.reitti.model.AvailableCountry;
 import com.dedicatedcode.reitti.model.TimeMode;
 import com.dedicatedcode.reitti.model.UnitSystem;
 import com.dedicatedcode.reitti.service.I18nService;
@@ -119,10 +120,9 @@ public class StatisticsFormatter {
     }
 
     public String countryName(String countryCode) {
-        try {
-            return t("country." + countryCode.toLowerCase(Locale.ROOT) + ".label");
-        } catch (org.springframework.context.NoSuchMessageException e) {
-            return countryCode.toUpperCase(Locale.ROOT);
+        if (countryCode == null || countryCode.isBlank()) {
+            return "";
         }
+        return AvailableCountry.getDisplayName(countryCode, locale);
     }
 }
