@@ -249,21 +249,16 @@ public enum AvailableCountry {
     ZM,
     ZW;
 
+    public static AvailableCountry fromCode(String code) {
+        return valueOf(code.trim().toUpperCase(Locale.ROOT));
+    }
+
     public String getCode() {
         return this.name().toLowerCase();
     }
 
     public String getDisplayName(Locale locale) {
-        return Locale.of("", this.name()).getDisplayCountry(locale);
-    }
-
-    public static String getDisplayName(String countryCode, Locale locale) {
-        if (countryCode == null || countryCode.isBlank()) {
-            return null;
-        }
-        String normalized = countryCode.trim().toUpperCase(Locale.ROOT);
         Locale effectiveLocale = locale != null ? locale : Locale.ENGLISH;
-        String displayName = Locale.of("", normalized).getDisplayCountry(effectiveLocale);
-        return displayName.isBlank() ? normalized : displayName;
+        return Locale.of("", this.name()).getDisplayCountry(effectiveLocale);
     }
 }

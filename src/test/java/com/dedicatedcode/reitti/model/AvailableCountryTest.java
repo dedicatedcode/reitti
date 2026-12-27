@@ -10,19 +10,13 @@ class AvailableCountryTest {
 
     @Test
     void resolvesLocalizedDisplayNameFromCountryCode() {
-        assertThat(AvailableCountry.getDisplayName("cn", Locale.ENGLISH)).isEqualTo("China");
-        assertThat(AvailableCountry.getDisplayName("CN", Locale.SIMPLIFIED_CHINESE)).isEqualTo("中国");
-        assertThat(AvailableCountry.getDisplayName(" de ", Locale.ENGLISH)).isEqualTo("Germany");
+        assertThat(AvailableCountry.fromCode("cn").getDisplayName(Locale.ENGLISH)).isEqualTo("China");
+        assertThat(AvailableCountry.fromCode("CN").getDisplayName(Locale.SIMPLIFIED_CHINESE)).isEqualTo("中国");
+        assertThat(AvailableCountry.fromCode(" de ").getDisplayName(Locale.ENGLISH)).isEqualTo("Germany");
     }
 
     @Test
     void fallsBackToEnglishWhenLocaleIsNull() {
-        assertThat(AvailableCountry.getDisplayName("us", null)).isEqualTo("United States");
-    }
-
-    @Test
-    void returnsNullForNullOrBlankCountryCode() {
-        assertThat(AvailableCountry.getDisplayName(null, Locale.ENGLISH)).isNull();
-        assertThat(AvailableCountry.getDisplayName("   ", Locale.ENGLISH)).isNull();
+        assertThat(AvailableCountry.fromCode("us").getDisplayName(null)).isEqualTo("United States");
     }
 }
