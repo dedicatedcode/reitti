@@ -1,6 +1,7 @@
 package com.dedicatedcode.reitti.service;
 
 import com.dedicatedcode.reitti.dto.PhotoResponse;
+import com.dedicatedcode.reitti.model.AvailableCountry;
 import com.dedicatedcode.reitti.model.geo.GeoUtils;
 import com.dedicatedcode.reitti.model.geo.ProcessedVisit;
 import com.dedicatedcode.reitti.model.geo.SignificantPlace;
@@ -304,8 +305,8 @@ public class MemoryBlockGenerationService {
         int totalVisits = clusters.stream().mapToInt(c -> c.getVisits().size()).sum();
         SignificantPlace accommodationPlace = accommodation.getPlace();
         String country;
-        if (accommodationPlace.getCountryCode() != null) {
-            country = i18n.translate("country." + accommodationPlace.getCountryCode() + ".label");
+        if (accommodationPlace.getCountryCode() != null && !accommodationPlace.getCountryCode().isBlank()) {
+            country = AvailableCountry.getDisplayName(accommodationPlace.getCountryCode(), LocaleContextHolder.getLocale());
         } else {
             country = i18n.translate("country.unknown.label");
         }
