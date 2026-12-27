@@ -12,6 +12,7 @@ import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.Tracing;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
+import com.microsoft.playwright.options.ReducedMotion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -35,11 +36,11 @@ public abstract class BrowserTestBase {
 
     private static final Logger log = LoggerFactory.getLogger(BrowserTestBase.class);
 
-    private static final double DEFAULT_TIMEOUT_MS = 10_000;
+    private static final double DEFAULT_TIMEOUT_MS = "true".equalsIgnoreCase(System.getenv("CI")) ? 25_000 : 10_000;
     private static final String DEFAULT_LOCALE = "en-US";
     private static final String DEFAULT_TIMEZONE = "UTC";
-    private static final int VIEWPORT_WIDTH = 1280;
-    private static final int VIEWPORT_HEIGHT = 800;
+    private static final int VIEWPORT_WIDTH = 1024;
+    private static final int VIEWPORT_HEIGHT = 720;
 
     private static final byte[] TRANSPARENT_PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -139,7 +140,8 @@ public abstract class BrowserTestBase {
         Browser.NewContextOptions options = new Browser.NewContextOptions()
                 .setLocale(locale)
                 .setTimezoneId(timezoneId)
-                .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+                .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT)
+                .setReducedMotion(ReducedMotion.REDUCE);
         BrowserContext ctx = getBrowser().newContext(options);
         ctx.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
         ctx.setDefaultNavigationTimeout(DEFAULT_TIMEOUT_MS);
