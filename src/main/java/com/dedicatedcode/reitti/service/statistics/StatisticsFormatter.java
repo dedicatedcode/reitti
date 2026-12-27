@@ -123,6 +123,6 @@ public class StatisticsFormatter {
         if (countryCode == null || countryCode.isBlank()) {
             return "";
         }
-        return AvailableCountry.getDisplayName(countryCode, locale);
+        return AvailableCountry.fromCode(countryCode).getDisplayName(locale);
     }
 }

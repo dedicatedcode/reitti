@@ -306,7 +306,7 @@ public class MemoryBlockGenerationService {
         SignificantPlace accommodationPlace = accommodation.getPlace();
         String country;
         if (accommodationPlace.getCountryCode() != null && !accommodationPlace.getCountryCode().isBlank()) {
-            country = AvailableCountry.getDisplayName(accommodationPlace.getCountryCode(), LocaleContextHolder.getLocale());
+            country = AvailableCountry.fromCode(accommodationPlace.getCountryCode()).getDisplayName(LocaleContextHolder.getLocale());
         } else {
             country = i18n.translate("country.unknown.label");
         }
