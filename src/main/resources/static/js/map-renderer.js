@@ -171,6 +171,8 @@ class MapRenderer {
         this.currentMapStyle = MapRenderer.getMapStyle(this.viewState.mapStyleId);
         this.satelliteHiddenPaintProperties = new Map();
         this._buildingBaseOpacities = new Map();
+        this._origBuildingLayerFilters = new Map();
+        this._lastNativeBuildingFilterKey = '';
         this._enhancedBuildingLayers = new Set();
         this._lastBuildingPitchOpacity = null;
         this.satelliteBuildingsLayer = null;
@@ -183,7 +185,14 @@ class MapRenderer {
         this._orig3dOriginZ = new WeakMap();
         this._orig3dMaterials = new WeakMap();
         this._tileSkinState = new WeakMap();
+        this._tileDownsampledCanvases = new WeakMap();
+        this._tileTexMeta = new WeakMap();
+        this._patched3dScenes = new WeakSet();
         this._tiles3dAerialCache = new Map(); // "url" -> Promise<HTMLImageElement|ImageBitmap|null>
+        this._tiles3dAerialActive = 0;
+        this._tiles3dAerialQueue = [];
+        this._tiles3dReapplyRaf = null;
+        this._tiles3dReapplyToken = 0;
         this._tiles3dSkinVersion = 0;
         this._tiles3dSkinRefreshTimer = null;
         this._tiles3dEntries = new Map(); // datasetId -> { dataset, tileset, ready, fadeProgress, graceTimer }
@@ -1442,6 +1451,8 @@ class MapRenderer {
         this._removeSatelliteBuildingsLayer();
         this.satelliteHiddenPaintProperties.clear();
         this._buildingBaseOpacities.clear();
+        this._origBuildingLayerFilters.clear();
+        this._lastNativeBuildingFilterKey = '';
         this._enhancedBuildingLayers.clear();
         this._lastBuildingPitchOpacity = null;
         this.element.classList.add('is-loading');
@@ -2947,7 +2958,6 @@ class MapRenderer {
 
         const pitch = this.map.getPitch();
         const fade = MapRenderer._buildingPitchFade(pitch);
-        const satelliteOn = this.viewState.renderSatelliteView === true;
         const customBuildingsActive = !!this.satelliteBuildingsLayer && !!this.map.getLayer(SatelliteBuildingsLayer.LAYER_ID);
 
         if (this._tiles3dDeckOverlay && this._tiles3dLayers.length > 0) {
@@ -2964,13 +2974,13 @@ class MapRenderer {
         const buildingLayerIds = this._getStyleCapabilities().building3dLayerIds || [];
         if (buildingLayerIds.length === 0) return;
 
-        const stateTag = `${satelliteOn ? 'sat' : 'map'}:${Math.round(fade * 100)}`;
+        const stateTag = `${Math.round(fade * 100)}`;
         if (!force && this._lastBuildingPitchOpacity === stateTag) return;
         this._lastBuildingPitchOpacity = stateTag;
 
         buildingLayerIds.forEach(layerId => {
             if (!this.map.getLayer(layerId)) return;
-            const baseOpacity = satelliteOn ? 0.55 : (this._buildingBaseOpacities.get(layerId) ?? 1);
+            const baseOpacity = this._buildingBaseOpacities.get(layerId) ?? 1;
             const targetOpacity = Math.round(baseOpacity * fade * 100) / 100;
             try {
                 this.map.setPaintProperty(layerId, 'fill-extrusion-opacity', targetOpacity);
@@ -3037,6 +3047,66 @@ class MapRenderer {
         this._syncNativeBuildingLayerVisibility();
     }
 
+    _isViewportFullyCoveredBy3d(datasets) {
+        if (!this.map || !this.mapEnhancements || !Array.isArray(datasets) || datasets.length === 0) {
+            return false;
+        }
+        const bounds = this.map.getBounds?.();
+        const center = this.map.getCenter?.();
+        if (!bounds || !center) return false;
+        const pts = [
+            [center.lng, center.lat],
+            [bounds.getWest(), bounds.getSouth()],
+            [bounds.getEast(), bounds.getSouth()],
+            [bounds.getEast(), bounds.getNorth()],
+            [bounds.getWest(), bounds.getNorth()]
+        ];
+        return pts.every(([lng, lat]) =>
+            datasets.some(ds => this.mapEnhancements.isInsideCoverage(ds, lng, lat))
+        );
+    }
+
+    _applyNativeBuilding3dExclusionFilter(buildingLayerIds, ready3dDatasets) {
+        const filterKey = ready3dDatasets.length > 0
+            ? ready3dDatasets.map(ds => ds.id).sort().join(',')
+            : '';
+        if (filterKey === this._lastNativeBuildingFilterKey) return;
+        this._lastNativeBuildingFilterKey = filterKey;
+
+        let exclusionExpr = null;
+        if (ready3dDatasets.length > 0 && this.mapEnhancements) {
+            const features = ready3dDatasets
+                .map(ds => this.mapEnhancements.getCoverageFeature(ds))
+                .filter(Boolean);
+            if (features.length > 0) {
+                exclusionExpr = ['>', ['distance', { type: 'FeatureCollection', features }], 0];
+            }
+        }
+
+        buildingLayerIds.forEach(layerId => {
+            if (!this.map.getLayer(layerId)) return;
+            if (!this._origBuildingLayerFilters.has(layerId)) {
+                try {
+                    this._origBuildingLayerFilters.set(layerId, this.map.getFilter(layerId) ?? null);
+                } catch (_) {
+                    this._origBuildingLayerFilters.set(layerId, null);
+                }
+            }
+            const origFilter = this._origBuildingLayerFilters.get(layerId);
+            try {
+                if (!exclusionExpr) {
+                    this.map.setFilter(layerId, origFilter);
+                } else if (origFilter) {
+                    this.map.setFilter(layerId, ['all', origFilter, exclusionExpr]);
+                } else {
+                    this.map.setFilter(layerId, exclusionExpr);
+                }
+            } catch (err) {
+                console.warn(`Unable to apply 3D coverage filter to ${layerId}:`, err);
+            }
+        });
+    }
+
     /**
      * Single source of truth for native MapLibre fill-extrusion building layers. Coordinates
      * standard 3D buildings, SatelliteBuildingsLayer (rooftops), and regional 3D Tiles models so
@@ -3056,8 +3126,15 @@ class MapRenderer {
 
         // Suppress footprints in SatelliteBuildingsLayer only once a regional 3D model has actually
         // streamed and faded in geometry, so buildings never vanish while tiles are loading.
+        // Also pass actively-loading 3D datasets so fallback roofs skip new network imagery fetches
+        // for chunks that are about to be replaced by incoming 3D Tiles.
         if (this.satelliteBuildingsLayer) {
             this.satelliteBuildingsLayer.setSuppressed3dDatasets(ready3dDatasets);
+            const readyIds = new Set(ready3dDatasets.map(d => d.id));
+            const loading3dDatasets = this._active3dEnhancements.filter(d => !readyIds.has(d.id));
+            if (typeof this.satelliteBuildingsLayer.setLoading3dDatasets === 'function') {
+                this.satelliteBuildingsLayer.setLoading3dDatasets(loading3dDatasets);
+            }
         }
 
         if (!showBuildings) {
@@ -3069,6 +3146,11 @@ class MapRenderer {
         }
 
         if (satRoofsActive) {
+            // Ensure SatelliteBuildingsLayer stays at full pitch-based opacity for uncovered areas
+            // outside the 3D Tiles coverage polygons (per-footprint suppression hides covered ones).
+            const pitchFade = MapRenderer._buildingPitchFade(this.map.getPitch());
+            this.satelliteBuildingsLayer.setOpacity(Math.round(pitchFade * 100) / 100);
+
             const primaryBuildingLayer = layers.find(l => buildingLayerIds.includes(l.id));
             const buildingSourceId = primaryBuildingLayer?.source;
             const buildingSourceLayer = primaryBuildingLayer?.['source-layer'] || 'building';
@@ -3079,6 +3161,7 @@ class MapRenderer {
                 && l.layout?.visibility !== 'none'
             );
 
+            this._applyNativeBuilding3dExclusionFilter(buildingLayerIds, []);
             buildingLayerIds.forEach(layerId => {
                 if (!this.map.getLayer(layerId)) return;
                 if (hasOtherVisibleBuildingLayer) {
@@ -3094,20 +3177,24 @@ class MapRenderer {
             return;
         }
 
-        // Suppress native fill-extrusion buildings only once a regional 3D model covering the
-        // viewport center has actually streamed geometry, avoiding blank flashes or broken fallbacks.
-        const center = this.map.getCenter();
-        const centerCoveredBy3d = ready3dDatasets.some(ds =>
-            this.mapEnhancements?.isInsideCoverage(ds, center.lng, center.lat)
-        );
+        // When the entire viewport is covered by ready 3D Tiles datasets, hide native fill-extrusion
+        // layers completely. When straddling the edge of a 3D dataset, keep native buildings visible
+        // outside the coverage polygons and exclude only footprints inside the 3D dataset.
+        const fullyCoveredBy3d = this._isViewportFullyCoveredBy3d(ready3dDatasets);
+        if (fullyCoveredBy3d) {
+            buildingLayerIds.forEach(layerId => {
+                if (!this.map.getLayer(layerId)) return;
+                this.map.setLayoutProperty(layerId, 'visibility', 'none');
+            });
+            return;
+        }
 
+        this._applyNativeBuilding3dExclusionFilter(buildingLayerIds, ready3dDatasets);
         buildingLayerIds.forEach(layerId => {
             if (!this.map.getLayer(layerId)) return;
-            this.map.setLayoutProperty(layerId, 'visibility', centerCoveredBy3d ? 'none' : 'visible');
+            this.map.setLayoutProperty(layerId, 'visibility', 'visible');
         });
-        if (!centerCoveredBy3d) {
-            this._updateBuildingOpacityForPitch(true);
-        }
+        this._updateBuildingOpacityForPitch(true);
     }
 
     _getReady3dEnhancements() {
@@ -3258,13 +3345,28 @@ class MapRenderer {
         if (this.map.getLayer(layerId)) return;
         const sourceId = this._enhancementImagerySourceId(dataset.id);
         const before = this._getEnhancementImageryBeforeId();
+        const paint = {
+            'raster-fade-duration': 0
+        };
+        if (dataset.color && typeof dataset.color === 'object') {
+            if (Number.isFinite(dataset.color.saturation)) {
+                paint['raster-saturation'] = dataset.color.saturation;
+            }
+            if (Number.isFinite(dataset.color.contrast)) {
+                paint['raster-contrast'] = dataset.color.contrast;
+            }
+            if (Number.isFinite(dataset.color.brightnessMin)) {
+                paint['raster-brightness-min'] = dataset.color.brightnessMin;
+            }
+            if (Number.isFinite(dataset.color.brightnessMax)) {
+                paint['raster-brightness-max'] = dataset.color.brightnessMax;
+            }
+        }
         const layer = {
             id: layerId,
             type: 'raster',
             source: sourceId,
-            paint: {
-                'raster-fade-duration': 0
-            }
+            paint
         };
         try {
             if (before && this.map.getLayer(before)) {
@@ -3339,10 +3441,11 @@ class MapRenderer {
 
     _createTiles3dLightingEffects(satellite = false) {
         if (typeof deck === 'undefined' || !deck.LightingEffect || !deck.AmbientLight) return [];
-        // glTF PBR divides diffuse albedo by PI and linearizes sRGB. In vector map mode, calibrate
-        // ambient + a single directional sun (matching MapLibre's viewport light at polar ~40deg)
-        // so roofs (~228), sunlit walls (~218), and shaded walls (~122) match native fill-extrusion
-        // 1:1 and scale automatically with any light or dark style's fill-extrusion-color.
+        // glTF PBR divides diffuse albedo by PI and linearizes sRGB. For untextured models in vector
+        // map mode, calibrate ambient + a single directional sun (matching MapLibre's viewport light
+        // at polar ~40deg) so roofs (~228), sunlit walls (~218), and shaded walls (~122) match native
+        // fill-extrusion 1:1 and scale automatically with any light or dark style's fill-extrusion-color.
+        // Satellite roof skinning and provider-textured models use the fuller daytime profile below.
         if (!satellite) {
             const lights = {
                 ambient: new deck.AmbientLight({ color: [255, 255, 255], intensity: 1.0 })
@@ -3502,16 +3605,47 @@ class MapRenderer {
         return null;
     }
 
-    async _fetchAerialTileImage(z, x, y) {
+    _enqueueAerialFetch(task) {
+        const MAX_CONCURRENT = 12;
+        return new Promise((resolve, reject) => {
+            const run = () => {
+                this._tiles3dAerialActive++;
+                Promise.resolve()
+                    .then(task)
+                    .then(resolve, reject)
+                    .finally(() => {
+                        this._tiles3dAerialActive = Math.max(0, this._tiles3dAerialActive - 1);
+                        const next = this._tiles3dAerialQueue.shift();
+                        if (next) next();
+                    });
+            };
+            if (this._tiles3dAerialActive < MAX_CONCURRENT) {
+                run();
+            } else {
+                this._tiles3dAerialQueue.push(run);
+            }
+        });
+    }
+
+    _releaseAerialCacheEntry(entry) {
+        if (!entry) return;
+        entry.refs = Math.max(0, entry.refs - 1);
+        if (entry.evicted && entry.refs === 0 && entry.bitmap) {
+            try { entry.bitmap.close?.(); } catch (_) {}
+            entry.bitmap = null;
+        }
+    }
+
+    async _acquireAerialTileImage(z, x, y) {
         const candidates = [];
         if (this.mapEnhancements?.hasLoaded?.()) {
             for (const ds of this.mapEnhancements.getImageryForTile(z, x, y)) {
-                if (ds?.url) candidates.push(ds.url);
+                if (ds?.url) candidates.push({ url: ds.url, color: ds.color || null });
             }
         }
         const globalTpl = await this._resolveActiveSatelliteTemplate();
-        if (globalTpl) candidates.push(globalTpl);
-        if (candidates.length === 0) return null;
+        if (globalTpl) candidates.push({ url: globalTpl, color: null });
+        if (candidates.length === 0) return { bitmap: null, entry: null };
 
         const expand = (tpl) => tpl
             .replace(/\{z\}/gi, String(z))
@@ -3519,32 +3653,405 @@ class MapRenderer {
             .replace(/\{y\}/gi, String(y))
             .replace(/\{s\}/gi, ['a', 'b', 'c'][(x + y) % 3]);
 
-        const cacheKey = `${candidates[0]}|${z}/${x}/${y}`;
-        if (this._tiles3dAerialCache.has(cacheKey)) {
-            return this._tiles3dAerialCache.get(cacheKey);
+        const cacheKey = `${candidates[0].url}|${z}/${x}/${y}`;
+        let entry = this._tiles3dAerialCache.get(cacheKey);
+        if (entry && !entry.evicted) {
+            entry.refs++;
+            const bitmap = await entry.promise;
+            return { bitmap, entry };
         }
 
-        const promise = (async () => {
-            for (const tpl of candidates) {
+        entry = { promise: null, bitmap: null, refs: 1, evicted: false };
+        entry.promise = this._enqueueAerialFetch(async () => {
+            for (const cand of candidates) {
                 try {
-                    const resp = await fetch(expand(tpl), { mode: 'cors' });
+                    const resp = await fetch(expand(cand.url), { mode: 'cors' });
                     if (!resp.ok) continue;
                     const blob = await resp.blob();
-                    return await createImageBitmap(blob);
+                    let bm = await createImageBitmap(blob);
+                    if (typeof MapEnhancementsManager !== 'undefined' && MapEnhancementsManager.hasRasterColor(cand.color)) {
+                        const c = document.createElement('canvas');
+                        c.width = bm.width;
+                        c.height = bm.height;
+                        const cx = c.getContext('2d', { willReadFrequently: true });
+                        if (cx) {
+                            cx.drawImage(bm, 0, 0);
+                            MapEnhancementsManager.applyRasterColorToCanvas(c, cx, cand.color);
+                            bm.close?.();
+                            bm = await createImageBitmap(c);
+                        }
+                    }
+                    entry.bitmap = bm;
+                    return bm;
                 } catch (_) {
                     // try next fallback source
                 }
             }
             return null;
-        })();
+        });
 
-        // Bound cache size so memory stays modest across long sessions
-        if (this._tiles3dAerialCache.size > 320) {
+        // Bound cache size; only close evicted ImageBitmaps once all active users finish drawing
+        // so queued tiles never hit a closed ImageBitmap (InvalidStateError).
+        if (this._tiles3dAerialCache.size >= 192) {
             const oldestKey = this._tiles3dAerialCache.keys().next().value;
+            const oldestEntry = this._tiles3dAerialCache.get(oldestKey);
             this._tiles3dAerialCache.delete(oldestKey);
+            if (oldestEntry) {
+                oldestEntry.evicted = true;
+                if (oldestEntry.refs === 0) {
+                    oldestEntry.promise.then(bm => {
+                        if (oldestEntry.refs === 0) {
+                            try { bm?.close?.(); } catch (_) {}
+                            oldestEntry.bitmap = null;
+                        }
+                    }).catch(() => {});
+                }
+            }
         }
-        this._tiles3dAerialCache.set(cacheKey, promise);
-        return promise;
+        this._tiles3dAerialCache.set(cacheKey, entry);
+        const bitmap = await entry.promise;
+        return { bitmap, entry };
+    }
+
+    _get3dTileMaxTextureDim(tileHeader) {
+        const texturesVisible = this.viewState.renderSatelliteView === true
+            && this.viewState.renderSatelliteRoofs !== false;
+        if (!texturesVisible) return 512;
+        const zoom = this.map?.getZoom?.() ?? 15;
+        if (zoom < 18.2) return 512;
+        const isLeafOrFine = !tileHeader?.children?.length
+            || MapRenderer._estimateTileRadiusMeters(tileHeader) <= 220;
+        return isLeafOrFine ? 2048 : 512;
+    }
+
+    _prepare3dTileContent(tileHeader, dataset) {
+        const content = tileHeader?.content;
+        if (!content) return;
+
+        // Drop unused b3dm metadata (e.g. PLATEAU's 60+ per-building attribute columns) to keep
+        // JS heap small across dense cities.
+        if (content.batchTableJson) content.batchTableJson = null;
+        if (content.batchTableBinary) content.batchTableBinary = null;
+        if (content.featureTableJson) content.featureTableJson = null;
+        if (content.featureTableBinary) content.featureTableBinary = null;
+        if (content.featureIds) content.featureIds = null;
+
+        const gltf = content.gltf;
+        if (!gltf || dataset?.appearance !== 'textured') return;
+
+        // Cap decoded glTF textures by zoom tier: 512px for city/neighborhood views, stepping up
+        // to 1024px at z17.8+ and 2048px at z18.5+ on close-up fine/leaf tiles (only a few tiles
+        // are visible at that zoom). Original oversized ImageBitmaps are closed immediately.
+        const maxDim = this._get3dTileMaxTextureDim(tileHeader);
+        let origMaxDim = 0;
+        const canvases = [];
+        const resizedByImg = new Map();
+        const downsampleHolder = (holder) => {
+            const img = holder?.image;
+            if (!img) return;
+            if (resizedByImg.has(img)) {
+                holder.image = resizedByImg.get(img);
+                return;
+            }
+            const w = img.width || 0;
+            const h = img.height || 0;
+            if (w > origMaxDim) origMaxDim = w;
+            if (h > origMaxDim) origMaxDim = h;
+            if (w <= maxDim && h <= maxDim) return;
+            const scale = maxDim / Math.max(w, h);
+            const nw = Math.max(1, Math.round(w * scale));
+            const nh = Math.max(1, Math.round(h * scale));
+            try {
+                const c = document.createElement('canvas');
+                c.width = nw;
+                c.height = nh;
+                const ctx = c.getContext('2d');
+                if (!ctx) return;
+                ctx.drawImage(img, 0, 0, nw, nh);
+                try { img.close?.(); } catch (_) {}
+                resizedByImg.set(img, c);
+                holder.image = c;
+                canvases.push(c);
+            } catch (_) {}
+        };
+
+        if (Array.isArray(gltf.images)) {
+            for (const im of gltf.images) downsampleHolder(im);
+        }
+        if (Array.isArray(gltf.textures)) {
+            for (const tex of gltf.textures) {
+                if (tex?.source) downsampleHolder(tex.source);
+            }
+        }
+        if (Array.isArray(gltf.materials)) {
+            for (const mat of gltf.materials) {
+                const src = mat?.pbrMetallicRoughness?.baseColorTexture?.texture?.source;
+                if (src) downsampleHolder(src);
+            }
+        }
+        this._tileTexMeta.set(tileHeader, { cap: maxDim, origMaxDim });
+
+        if (canvases.length > 0) {
+            this._tileDownsampledCanvases.set(tileHeader, canvases);
+            // Sync both tileHeader and tileset.gpuMemoryUsageInBytes to the real downsampled size
+            // (Tileset3D._addTileToCache already added the pre-downsampled size before onTileLoad).
+            let estBytes = 0;
+            for (const buf of gltf.buffers || []) {
+                estBytes += buf?.arrayBuffer?.byteLength || buf?.byteLength || 0;
+            }
+            const countedImgs = new Set();
+            for (const im of gltf.images || []) {
+                const img = im?.image;
+                if (!img || countedImgs.has(img)) continue;
+                countedImgs.add(img);
+                estBytes += Math.round((img.width || 0) * (img.height || 0) * 4 * 1.33);
+            }
+            if (estBytes > 0) {
+                const prevBytes = tileHeader.gpuMemoryUsageInBytes || 0;
+                content.gpuMemoryUsageInBytes = estBytes;
+                tileHeader.gpuMemoryUsageInBytes = estBytes;
+                const ts = tileHeader.tileset;
+                if (ts && Number.isFinite(ts.gpuMemoryUsageInBytes)) {
+                    ts.gpuMemoryUsageInBytes = Math.max(0, ts.gpuMemoryUsageInBytes - prevBytes + estBytes);
+                }
+            }
+        }
+    }
+
+    _sync3dTileTextureResolution() {
+        if (!this.map || this._active3dEnhancements.length === 0) return;
+        const zoom = this.map.getZoom();
+        const texturesVisible = this.viewState.renderSatelliteView === true
+            && this.viewState.renderSatelliteRoofs !== false;
+        const hdMode = texturesVisible && zoom >= 18.2;
+        const downgradeMode = !texturesVisible || zoom < 15.5;
+
+        for (const ds of this._active3dEnhancements) {
+            const entry = this._tiles3dEntries.get(ds.id);
+            const ts = entry?.tileset;
+            if (!ts) continue;
+
+            // Lazily skin cached off-screen tiles that enter the viewport after Realistic Buildings
+            // was toggled ON (since _reapplyAllLoaded3dTiles only skins selected tiles).
+            if (texturesVisible && Array.isArray(ts.selectedTiles)) {
+                const grayRgb = this._getStyleBuildingColorRgb();
+                let skinnedAny = false;
+                for (const tile of ts.selectedTiles) {
+                    if (!tile?.content?.gltf) continue;
+                    const st = this._tileSkinState.get(tile);
+                    const needsSkin = ds.appearance !== 'textured'
+                        ? (!st || st.disposed || (st.hasRoofTriangles && !st.canvas))
+                        : (st && !st.disposed && st.hasRoofTriangles && !st.canvas);
+                    if (needsSkin) {
+                        this._apply3dTileMaterials(tile, ds, true, grayRgb, true);
+                        skinnedAny = true;
+                    }
+                }
+                if (skinnedAny) {
+                    this._scheduleTiles3dSkinRefresh();
+                }
+            }
+
+            if (ds.appearance !== 'textured') continue;
+            if (!ts._cache || typeof ts._unloadTile !== 'function') continue;
+
+            // Keep coarse parent tiles and a generous ring of visited leaf tiles resident so
+            // panning and zooming reuse cached geometry/textures without holes or reloads.
+            ts.maximumMemoryUsage = hdMode ? 192 : 160;
+
+            let reloadedAny = false;
+            if (hdMode && Array.isArray(ts.selectedTiles)) {
+                let upgraded = 0;
+                for (const tile of ts.selectedTiles) {
+                    if (upgraded >= 6) break;
+                    if (!tile?.content?.gltf) continue;
+                    const targetCap = this._get3dTileMaxTextureDim(tile);
+                    const meta = this._tileTexMeta.get(tile);
+                    const curCap = meta?.cap || 512;
+                    const origDim = meta?.origMaxDim || 0;
+                    if (origDim > curCap && curCap < targetCap) {
+                        ts._cache.unloadTile(ts, tile, (tileset, t) => tileset._unloadTile(t));
+                        upgraded++;
+                        reloadedAny = true;
+                    }
+                }
+            } else if (downgradeMode && Array.isArray(ts.tiles)) {
+                for (const tile of ts.tiles) {
+                    if (!tile?.content?.gltf) continue;
+                    const meta = this._tileTexMeta.get(tile);
+                    if ((meta?.cap || 512) > 512) {
+                        ts._cache.unloadTile(ts, tile, (tileset, t) => tileset._unloadTile(t));
+                        reloadedAny = true;
+                    }
+                }
+            }
+
+            if (reloadedAny) {
+                this._kickTilesetWithMapViewport(ds.id, ts);
+                this.map?.triggerRepaint();
+            }
+        }
+    }
+
+    _set3dTileSkinMemoryBytes(tileHeader, state, nextBytes) {
+        if (!tileHeader || !state) return;
+        const prev = state.accountedBytes || 0;
+        const delta = nextBytes - prev;
+        if (delta === 0) return;
+        state.accountedBytes = nextBytes;
+        const nextTileBytes = Math.max(0, (tileHeader.gpuMemoryUsageInBytes || 0) + delta);
+        tileHeader.gpuMemoryUsageInBytes = nextTileBytes;
+        if (tileHeader.content) {
+            tileHeader.content.gpuMemoryUsageInBytes = nextTileBytes;
+        }
+        const ts = tileHeader.tileset;
+        if (ts && Number.isFinite(ts.gpuMemoryUsageInBytes)) {
+            ts.gpuMemoryUsageInBytes = Math.max(0, ts.gpuMemoryUsageInBytes + delta);
+        }
+    }
+
+    _release3dTileSkinCanvas(tileHeader, state) {
+        if (!state) return;
+        if (state.canvas) {
+            try {
+                state.canvas.width = 0;
+                state.canvas.height = 0;
+            } catch (_) {}
+        }
+        state.canvas = null;
+        state.ctx = null;
+        state.roofTextureObj = null;
+        state.aerialLoaded = false;
+        state.aerialRequested = false;
+        this._set3dTileSkinMemoryBytes(tileHeader, state, 0);
+    }
+
+    /**
+     * Generates a compact 64x256 procedural facade texture for untextured 3D Tiles side walls,
+     * replicating SatelliteBuildingsLayer's ground-contact AO (0.56->1.0), under-eave shadow
+     * (1.0->0.80), and subtle 3.4m horizontal floor banding (0.95..1.0).
+     *   - U axis (64 columns): building story count (1..32 floors)
+     *   - V axis (256 rows): normalized wall height vFrac (0 = bottom/ground, 1 = top/eave)
+     */
+    _getWallFacadeTexture() {
+        if (this._tiles3dWallFacadeTex) return this._tiles3dWallFacadeTex;
+        const W = 64;
+        const H = 256;
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+            const img = ctx.createImageData(W, H);
+            const d = img.data;
+            const smoothstep = (e0, e1, x) => {
+                const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+                return t * t * (3 - 2 * t);
+            };
+            for (let y = 0; y < H; y++) {
+                // glTF UV v=0 is top of image (y=0); map v=0 -> ground, v=1 -> eave
+                const vFrac = (y + 0.5) / H;
+                const baseAo = 0.56 + (1.0 - 0.56) * smoothstep(0.0, 0.72, vFrac);
+                const eaveAo = 1.0 + (0.80 - 1.0) * smoothstep(0.86, 1.0, vFrac);
+                const ao = baseAo * eaveAo;
+                for (let x = 0; x < W; x++) {
+                    const stories = 1 + (x / (W - 1)) * 31;
+                    const floorCoord = vFrac * stories;
+                    const frac = floorCoord - Math.floor(floorCoord);
+                    const floorLine = smoothstep(0.04, 0.14, Math.abs(frac - 0.5));
+                    // Subtle architectural floor banding (matches SatelliteBuildingsLayer 0.95..1.0)
+                    const band = 0.94 + 0.06 * floorLine;
+                    const val = Math.max(0, Math.min(255, Math.round(ao * band * 255)));
+                    const idx = (y * W + x) * 4;
+                    d[idx] = val;
+                    d[idx + 1] = val;
+                    d[idx + 2] = val;
+                    d[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+        }
+        this._tiles3dWallFacadeTex = {
+            id: 'reitti-wall-facade-tex',
+            texture: {
+                id: 'reitti-wall-facade-tex',
+                source: { image: c },
+                sampler: { wrapS: 33071, wrapT: 33071, magFilter: 9729, minFilter: 9987 }
+            }
+        };
+        return this._tiles3dWallFacadeTex;
+    }
+
+    /**
+     * Converts an sRGB wall base color into glTF linear PBR baseColorFactor calibrated so
+     * untextured 3D Tiles side walls match SatelliteBuildingsLayer under deck.gl PBR lighting.
+     */
+    static _srgbWallToLinearPbr(srgb) {
+        const toLin = (c) => Math.pow(Math.max(0.05, Math.min(1.0, c)), 2.2);
+        return [toLin(srgb[0]), toLin(srgb[1]), toLin(srgb[2]), 1.0];
+    }
+
+    _dispose3dTileSkin(tileHeader) {
+        if (!tileHeader) return;
+        const state = this._tileSkinState.get(tileHeader);
+        if (state) {
+            state.disposed = true;
+            this._release3dTileSkinCanvas(tileHeader, state);
+            this._tileSkinState.delete(tileHeader);
+        }
+        const downsampled = this._tileDownsampledCanvases.get(tileHeader);
+        if (downsampled) {
+            for (const c of downsampled) {
+                try { c.width = 0; c.height = 0; } catch (_) {}
+            }
+            this._tileDownsampledCanvases.delete(tileHeader);
+        }
+        this._tileTexMeta.delete(tileHeader);
+        this._orig3dOriginZ.delete(tileHeader);
+    }
+
+    _dispose3dTilesetSkins(tileset) {
+        if (!tileset) return;
+        const seen = new Set();
+        const disposeList = (list) => {
+            if (!Array.isArray(list)) return;
+            for (const tileHeader of list) {
+                if (!tileHeader || seen.has(tileHeader)) continue;
+                seen.add(tileHeader);
+                this._dispose3dTileSkin(tileHeader);
+            }
+        };
+        disposeList(tileset.tiles);
+        disposeList(tileset.selectedTiles);
+    }
+
+    _sampleCanvasAvgWallRgb(canvas) {
+        if (!canvas || !canvas.width || !canvas.height) return null;
+        try {
+            if (!this._tiles3dAvgCanvas) {
+                this._tiles3dAvgCanvas = document.createElement('canvas');
+                this._tiles3dAvgCanvas.width = 16;
+                this._tiles3dAvgCanvas.height = 16;
+                this._tiles3dAvgCtx = this._tiles3dAvgCanvas.getContext('2d', { willReadFrequently: true });
+            }
+            const ctx = this._tiles3dAvgCtx;
+            if (!ctx) return null;
+            ctx.drawImage(canvas, 0, 0, 16, 16);
+            const data = ctx.getImageData(0, 0, 16, 16).data;
+            let sr = 0, sg = 0, sb = 0, n = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                sr += data[i]; sg += data[i + 1]; sb += data[i + 2]; n++;
+            }
+            if (n > 0) {
+                const ar = sr / (n * 255), ag = sg / (n * 255), ab = sb / (n * 255);
+                return [
+                    0.65 * 0.74 + Math.min(0.76, ar * 0.95 + 0.12) * 0.26,
+                    0.63 * 0.74 + Math.min(0.74, ag * 0.95 + 0.12) * 0.26,
+                    0.60 * 0.74 + Math.min(0.72, ab * 0.95 + 0.12) * 0.26
+                ];
+            }
+        } catch (_) {}
+        return null;
     }
 
     _scheduleTiles3dSkinRefresh() {
@@ -3554,24 +4061,51 @@ class MapRenderer {
             this._tiles3dSkinVersion++;
             this._pushTiles3dLayers();
             this.map?.triggerRepaint();
-        }, 120);
+        }, 300);
     }
 
     /**
-     * Prepares an untextured LoD2/LoD3 3D tile for real-life aerial roof skinning in satellite
-     * mode (and clean architectural gray in vector map mode). Splits roof vs. wall triangles via
-     * world-space normals, computes top-down Web Mercator TEXCOORD_0 UVs, and asynchronously
-     * composites the active regional/global aerial orthophoto onto the roof texture canvas.
+     * Prepares untextured primitives in a 3D tile for real-life aerial roof skinning in satellite
+     * mode (and clean architectural gray in vector map mode). Textured primitives stay untouched
+     * so mixed catalog tiles can show provider textures where present and fall back to roof
+     * projection elsewhere. Splits roof vs. wall triangles via world-space normals, computes
+     * top-down Web Mercator TEXCOORD_0 UVs, and asynchronously composites the active regional/global
+     * aerial orthophoto onto the roof texture canvas.
      */
     _ensure3dTileRoofSkin(tileHeader, dataset) {
-        if (dataset.appearance !== 'untextured') return null;
-        let state = this._tileSkinState.get(tileHeader);
-        if (state) return state;
-
         const content = tileHeader?.content;
         const gltf = content?.gltf;
         const origin = content?.cartographicOrigin;
         if (!gltf || !Array.isArray(gltf.meshes) || !origin || origin.length < 2) return null;
+
+        let state = this._tileSkinState.get(tileHeader);
+        if (state) {
+            if (!state.disposed && state.meshesRef === gltf.meshes) {
+                if (state.hasRoofTriangles && !state.canvas) {
+                    const c = document.createElement('canvas');
+                    c.width = state.spanX * state.subPx;
+                    c.height = state.spanY * state.subPx;
+                    const cx = c.getContext('2d', { willReadFrequently: true });
+                    if (cx) {
+                        cx.fillStyle = '#7e7c78';
+                        cx.fillRect(0, 0, c.width, c.height);
+                    }
+                    state.canvas = c;
+                    state.ctx = cx;
+                    this._set3dTileSkinMemoryBytes(tileHeader, state, Math.round(c.width * c.height * 4 * 2.33));
+                }
+                return state;
+            }
+            this._dispose3dTileSkin(tileHeader);
+            state = null;
+        }
+
+        const isPrimitiveTextured = (prim) => {
+            const mat = typeof prim?.material === 'object'
+                ? prim.material
+                : gltf.materials?.[prim?.material];
+            return mat ? this._is3dMaterialTextured(mat) : false;
+        };
 
         const modelMatrix = content.modelMatrix && content.modelMatrix.length === 16
             ? Float64Array.from(content.modelMatrix)
@@ -3603,12 +4137,16 @@ class MapRenderer {
         const metersPerDegLat = 111319.49;
         const metersPerDegLng = metersPerDegLat * cosLat;
 
-        // Pass 1: find lng/lat bounds of all vertices in this tile
+        // Pass 1: find lng/lat bounds of all untextured vertices in this tile. Textured primitives
+        // keep their own provider materials/UVs and need no roof-skin canvas.
         let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        let hasUntexturedPrimitive = false;
         for (const [mesh, mat] of meshTransforms.entries()) {
             for (const prim of mesh.primitives || []) {
+                if (isPrimitiveTextured(prim)) continue;
                 const pos = prim?.attributes?.POSITION?.value;
-                if (!pos || pos.length < 3) continue;
+                if (!pos || pos.length < 9) continue;
+                hasUntexturedPrimitive = true;
                 for (let i = 0; i < pos.length; i += 3) {
                     const vx = pos[i], vy = pos[i + 1], vz = pos[i + 2];
                     const eastM = mat[0] * vx + mat[4] * vy + mat[8] * vz + mat[12];
@@ -3622,7 +4160,7 @@ class MapRenderer {
                 }
             }
         }
-        if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return null;
+        if (!hasUntexturedPrimitive || !Number.isFinite(minLng) || !Number.isFinite(minLat)) return null;
 
         // Choose aerial tile zoom: when high-res regional orthoimagery covers this tile (e.g.
         // Swissimage z19, Berlin z20), target up to z19 (max 4x4 = 1024px canvas) so 3D roofs match
@@ -3634,12 +4172,21 @@ class MapRenderer {
             const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * n;
             return [x, y];
         };
+        const isTexturedDataset = dataset?.appearance === 'textured';
         const regionalImagery = this.mapEnhancements?.hasLoaded?.()
             ? this.mapEnhancements.getImageryForBounds([minLng, minLat, maxLng, maxLat], 18)
             : [];
         const topRegional = regionalImagery.length > 0 ? regionalImagery[regionalImagery.length - 1] : null;
-        const maxStartZ = topRegional ? Math.min(19, topRegional.maxZoom ?? 19) : 18;
-        const maxSpan = topRegional ? 4 : 3;
+        // Compact roof-skin canvases (max 512x512 = 2x2 tiles for untextured 3D Tiles like
+        // swisstopo/Hamburg, max 256x256 fallback inside textured datasets) matched to MapLibre's
+        // ground tile zoom so aerial fetches hit the browser HTTP cache and finish quickly.
+        const mapZoom = this.map?.getZoom?.() ?? 16;
+        const zoomMatchedMax = Math.min(18, Math.max(16, Math.floor(mapZoom) + 1));
+        const maxStartZ = isTexturedDataset
+            ? 17
+            : (topRegional ? Math.min(zoomMatchedMax, topRegional.maxZoom ?? zoomMatchedMax) : zoomMatchedMax);
+        const maxSpan = isTexturedDataset ? 2 : 4;
+        const subPx = isTexturedDataset ? 128 : 256;
         let satZ = maxStartZ;
         let tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;
         for (; satZ >= 13; satZ--) {
@@ -3654,51 +4201,45 @@ class MapRenderer {
         const spanX = Math.max(1, tx1 - tx0 + 1);
         const spanY = Math.max(1, ty1 - ty0 + 1);
 
-        // Create roof texture canvas (pre-filled with natural roof slate tone until aerial tiles draw)
-        const subPx = 256;
-        const canvas = document.createElement('canvas');
-        canvas.width = spanX * subPx;
-        canvas.height = spanY * subPx;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#7e7c78';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        const roofTextureObj = {
-            id: `reitti-roof-tex-${tileHeader.id}`,
-            texture: {
-                id: `reitti-roof-tex-${tileHeader.id}`,
-                source: { image: canvas },
-                sampler: { wrapS: 33071, wrapT: 33071, magFilter: 9729, minFilter: 9987 }
-            }
-        };
+        // Start with a solid slate baseColorFactor and attach the aerial texture only once tiles
+        // finish drawing, avoiding a throwaway GPU texture upload on initial tile load.
         const roofMat = {
             id: `reitti-roof-mat-${tileHeader.id}`,
             name: 'reitti-roof',
             doubleSided: true,
             pbrMetallicRoughness: {
-                baseColorFactor: [1, 1, 1, 1],
-                baseColorTexture: roofTextureObj,
+                baseColorFactor: [0.49, 0.48, 0.47, 1.0],
                 metallicFactor: 0.0,
                 roughnessFactor: 0.9
             },
             unlit: false
         };
+        const wallFacadeTex = this._getWallFacadeTexture();
+        const defaultWallSrgb = [0.65, 0.63, 0.60];
         const wallMat = {
             id: `reitti-wall-mat-${tileHeader.id}`,
             name: 'reitti-wall',
             doubleSided: true,
             pbrMetallicRoughness: {
-                baseColorFactor: [0.65, 0.63, 0.60, 1.0],
+                baseColorFactor: MapRenderer._srgbWallToLinearPbr(defaultWallSrgb),
+                baseColorTexture: wallFacadeTex,
                 metallicFactor: 0.0,
                 roughnessFactor: 0.94
             },
             unlit: false
         };
 
-        // Pass 2: compute planar top-down TEXCOORD_0 UVs and split roof vs. wall primitives
+        // Pass 2: compute planar top-down TEXCOORD_0 UVs and split only untextured primitives into
+        // roof (aerial roof painting) vs. architectural wall primitives matching SatelliteBuildingsLayer.
+        // Textured primitives are left untouched.
+        let hasRoofTriangles = false;
         for (const [mesh, mat] of meshTransforms.entries()) {
             const newPrimitives = [];
             for (const prim of mesh.primitives || []) {
+                if (isPrimitiveTextured(prim)) {
+                    newPrimitives.push(prim);
+                    continue;
+                }
                 const posAccessor = prim?.attributes?.POSITION;
                 const pos = posAccessor?.value;
                 if (!pos || pos.length < 9) {
@@ -3707,10 +4248,17 @@ class MapRenderer {
                 }
                 const vertCount = pos.length / 3;
                 const uvs = new Float32Array(vertCount * 2);
+                const worldEast = new Float32Array(vertCount);
+                const worldNorth = new Float32Array(vertCount);
+                const worldUp = new Float32Array(vertCount);
                 for (let i = 0; i < vertCount; i++) {
                     const vx = pos[i * 3], vy = pos[i * 3 + 1], vz = pos[i * 3 + 2];
                     const eastM = mat[0] * vx + mat[4] * vy + mat[8] * vz + mat[12];
                     const northM = mat[1] * vx + mat[5] * vy + mat[9] * vz + mat[13];
+                    const upM = mat[2] * vx + mat[6] * vy + mat[10] * vz + mat[14];
+                    worldEast[i] = eastM;
+                    worldNorth[i] = northM;
+                    worldUp[i] = upM;
                     const lng = originLng + eastM / metersPerDegLng;
                     const lat = originLat + northM / metersPerDegLat;
                     const [ftx, fty] = lngLatToTile(lng, lat, satZ);
@@ -3781,24 +4329,93 @@ class MapRenderer {
                     count: arr.length
                 });
 
-                if (roofIdx.length > 0 && wallIdx.length > 0) {
-                    newPrimitives.push({ ...prim, attributes: attrs, indices: makeIdxAccessor(roofIdx), material: roofMat });
-                    newPrimitives.push({ ...prim, attributes: attrs, indices: makeIdxAccessor(wallIdx), material: wallMat });
-                } else if (roofIdx.length > 0) {
-                    newPrimitives.push({ ...prim, attributes: attrs, material: roofMat });
-                } else {
-                    newPrimitives.push({ ...prim, attributes: attrs, material: wallMat });
+                if (roofIdx.length > 0) {
+                    hasRoofTriangles = true;
+                    if (wallIdx.length > 0) {
+                        newPrimitives.push({ ...prim, attributes: attrs, indices: makeIdxAccessor(roofIdx), material: roofMat });
+                    } else {
+                        newPrimitives.push({ ...prim, attributes: attrs, material: roofMat });
+                    }
+                }
+
+                if (wallIdx.length > 0) {
+                    // Compute per-wall vertical UVs mapping into the procedural facade texture
+                    // (U = story count tier, V = normalized height vFrac 0..1 for ground/eave AO
+                    // and 3.4m floor banding matching SatelliteBuildingsLayer).
+                    const colBounds = new Map();
+                    const cellBounds = new Map();
+                    for (let k = 0; k < wallIdx.length; k++) {
+                        const vi = wallIdx[k];
+                        const eM = worldEast[vi], nM = worldNorth[vi], uM = worldUp[vi];
+                        const colKey = `${Math.round(eM * 2)},${Math.round(nM * 2)}`;
+                        let cb = colBounds.get(colKey);
+                        if (!cb) { cb = [uM, uM]; colBounds.set(colKey, cb); }
+                        else { if (uM < cb[0]) cb[0] = uM; if (uM > cb[1]) cb[1] = uM; }
+                        const cellKey = `${Math.floor(eM / 6)},${Math.floor(nM / 6)}`;
+                        let gb = cellBounds.get(cellKey);
+                        if (!gb) { gb = [uM, uM]; cellBounds.set(cellKey, gb); }
+                        else { if (uM < gb[0]) gb[0] = uM; if (uM > gb[1]) gb[1] = uM; }
+                    }
+
+                    const wallUvs = new Float32Array(vertCount * 2);
+                    for (let k = 0; k < wallIdx.length; k++) {
+                        const vi = wallIdx[k];
+                        const eM = worldEast[vi], nM = worldNorth[vi], uM = worldUp[vi];
+                        const colKey = `${Math.round(eM * 2)},${Math.round(nM * 2)}`;
+                        const cellKey = `${Math.floor(eM / 6)},${Math.floor(nM / 6)}`;
+                        const cb = colBounds.get(colKey);
+                        const gb = cellBounds.get(cellKey);
+                        const bounds = (cb && (cb[1] - cb[0]) >= 2.5) ? cb : gb;
+                        const minZ = bounds ? bounds[0] : uM;
+                        const spanZ = Math.max(2.0, bounds ? (bounds[1] - bounds[0]) : 2.0);
+                        const vFrac = Math.max(0.002, Math.min(0.998, (uM - minZ) / spanZ));
+                        const stories = Math.max(1, Math.min(32, spanZ / 3.4));
+                        const storyU = Math.max(0.008, Math.min(0.992, (stories - 1) / 31));
+                        wallUvs[vi * 2] = storyU;
+                        wallUvs[vi * 2 + 1] = vFrac;
+                    }
+                    const wallUvAccessor = {
+                        value: wallUvs,
+                        size: 2,
+                        components: 2,
+                        componentType: 5126,
+                        type: 'VEC2',
+                        count: vertCount,
+                        normalized: false
+                    };
+                    const wallAttrs = { ...prim.attributes, TEXCOORD_0: wallUvAccessor };
+                    if (roofIdx.length > 0) {
+                        newPrimitives.push({ ...prim, attributes: wallAttrs, indices: makeIdxAccessor(wallIdx), material: wallMat });
+                    } else {
+                        newPrimitives.push({ ...prim, attributes: wallAttrs, material: wallMat });
+                    }
                 }
             }
             mesh.primitives = newPrimitives;
         }
 
-        gltf.materials = [roofMat, wallMat];
+        const originalMaterials = Array.isArray(gltf.materials) ? [...gltf.materials] : [];
+        gltf.materials = [...originalMaterials, roofMat, wallMat];
+
+        let canvas = null;
+        let ctx = null;
+        if (hasRoofTriangles) {
+            canvas = document.createElement('canvas');
+            canvas.width = spanX * subPx;
+            canvas.height = spanY * subPx;
+            ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#7e7c78';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
 
         state = {
+            meshesRef: gltf.meshes,
+            disposed: false,
+            hasRoofTriangles,
             roofMat,
             wallMat,
-            roofTextureObj,
+            roofTextureBaseId: `reitti-roof-tex-${tileHeader.id}`,
+            roofTextureObj: null,
             canvas,
             ctx,
             satZ,
@@ -3807,51 +4424,46 @@ class MapRenderer {
             spanX,
             spanY,
             subPx,
-            aerialRequested: false,
-            aerialLoaded: false,
-            avgWallRgb: [0.65, 0.63, 0.60]
+            aerialRequested: !hasRoofTriangles,
+            aerialLoaded: !hasRoofTriangles,
+            avgWallRgb: defaultWallSrgb,
+            accountedBytes: 0
         };
         this._tileSkinState.set(tileHeader, state);
+        if (canvas) {
+            this._set3dTileSkinMemoryBytes(tileHeader, state, Math.round(canvas.width * canvas.height * 4 * 2.33));
+        }
         return state;
     }
 
     _load3dTileAerialTexture(tileHeader, state) {
-        if (!state || state.aerialRequested) return;
+        if (!state || state.disposed || state.aerialRequested || !state.canvas || !state.ctx) return;
         state.aerialRequested = true;
+        const activeCanvas = state.canvas;
 
         const applyCanvasUpdate = () => {
-            if (!this.map || !tileHeader?.content?.gltf) return;
-            try {
-                const small = state.ctx.getImageData(0, 0, state.canvas.width, state.canvas.height).data;
-                let sr = 0, sg = 0, sb = 0, n = 0;
-                const stride = Math.max(4, Math.floor(small.length / 1024)) * 4;
-                for (let i = 0; i < small.length; i += stride) {
-                    sr += small[i]; sg += small[i + 1]; sb += small[i + 2]; n++;
-                }
-                if (n > 0) {
-                    const ar = sr / (n * 255), ag = sg / (n * 255), ab = sb / (n * 255);
-                    state.avgWallRgb = [
-                        0.65 * 0.74 + Math.min(0.76, ar * 0.95 + 0.12) * 0.26,
-                        0.63 * 0.74 + Math.min(0.74, ag * 0.95 + 0.12) * 0.26,
-                        0.60 * 0.74 + Math.min(0.72, ab * 0.95 + 0.12) * 0.26
-                    ];
-                }
-            } catch (_) {}
+            if (state.disposed || state.canvas !== activeCanvas || !state.canvas || !this.map || !tileHeader?.content?.gltf) return;
+            const sampledRgb = this._sampleCanvasAvgWallRgb(state.canvas);
+            if (sampledRgb) {
+                state.avgWallRgb = sampledRgb;
+            }
 
             state.aerialLoaded = true;
-            if (this.viewState.renderSatelliteView === true && this.viewState.renderSatelliteRoofs !== false) {
-                const texId = `${state.roofTextureObj.id}-v${Date.now()}`;
-                state.roofTextureObj = {
+            const texId = `${state.roofTextureBaseId}-v${Date.now()}`;
+            state.roofTextureObj = {
+                id: texId,
+                texture: {
                     id: texId,
-                    texture: {
-                        id: texId,
-                        source: { image: state.canvas },
-                        sampler: { wrapS: 33071, wrapT: 33071, magFilter: 9729, minFilter: 9987 }
-                    }
-                };
+                    source: { image: state.canvas },
+                    sampler: { wrapS: 33071, wrapT: 33071, magFilter: 9729, minFilter: 9987 }
+                }
+            };
+            if (this.viewState.renderSatelliteView === true && this.viewState.renderSatelliteRoofs !== false) {
                 state.roofMat.pbrMetallicRoughness.baseColorTexture = state.roofTextureObj;
                 state.roofMat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 1];
-                state.wallMat.pbrMetallicRoughness.baseColorFactor = [...state.avgWallRgb, 1.0];
+                state.wallMat.pbrMetallicRoughness.baseColorFactor = MapRenderer._srgbWallToLinearPbr(state.avgWallRgb);
+                state.wallMat.pbrMetallicRoughness.baseColorTexture = this._getWallFacadeTexture();
+                state.wallMat.unlit = false;
                 try {
                     tileHeader.content.gltf = { ...tileHeader.content.gltf };
                 } catch (_) {}
@@ -3868,14 +4480,16 @@ class MapRenderer {
                 const tx = state.tx0 + dx;
                 const ty = state.ty0 + dy;
                 jobs.push(
-                    this._fetchAerialTileImage(state.satZ, tx, ty)
-                        .then(bitmap => {
-                            if (!bitmap) return false;
+                    this._acquireAerialTileImage(state.satZ, tx, ty)
+                        .then(({ bitmap, entry }) => {
                             try {
+                                if (!bitmap || state.disposed || state.canvas !== activeCanvas || !state.ctx) return false;
                                 state.ctx.drawImage(bitmap, dx * state.subPx, dy * state.subPx, state.subPx, state.subPx);
                                 return true;
                             } catch (_) {
                                 return false;
+                            } finally {
+                                this._releaseAerialCacheEntry(entry);
                             }
                         })
                         .catch(() => false)
@@ -3885,132 +4499,246 @@ class MapRenderer {
         // Upload the composited roof canvas to GPU once per 3D tile (instead of once per sub-tile)
         // to eliminate redundant deck.gl scenegraph rebuilds while streaming.
         Promise.all(jobs).then(results => {
+            if (state.disposed || state.canvas !== activeCanvas) return;
             if (results.some(Boolean)) {
                 applyCanvasUpdate();
+            } else {
+                // Allow retry if all sub-tile fetches failed transiently
+                state.aerialRequested = false;
             }
         });
     }
 
-    _apply3dTileMaterials(tileHeader, dataset, satellite, grayRgb) {
+    _getOriginal3dMaterial(mat) {
+        let orig = this._orig3dMaterials.get(mat);
+        if (!orig) {
+            const pbr = mat.pbrMetallicRoughness || {};
+            orig = {
+                baseColorFactor: pbr.baseColorFactor ? [...pbr.baseColorFactor] : null,
+                baseColorTexture: pbr.baseColorTexture || null,
+                metallicFactor: pbr.metallicFactor,
+                roughnessFactor: pbr.roughnessFactor,
+                metallicRoughnessTexture: pbr.metallicRoughnessTexture || null,
+                emissiveTexture: mat.emissiveTexture || null,
+                emissiveFactor: mat.emissiveFactor ? [...mat.emissiveFactor] : null,
+                normalTexture: mat.normalTexture || null,
+                unlit: mat.unlit
+            };
+            this._orig3dMaterials.set(mat, orig);
+        }
+        return orig;
+    }
+
+    _is3dMaterialTextured(mat) {
+        const orig = this._orig3dMaterials.get(mat);
+        return orig ? !!orig.baseColorTexture : !!mat?.pbrMetallicRoughness?.baseColorTexture;
+    }
+
+    _restore3dMaterial(mat) {
+        const orig = this._getOriginal3dMaterial(mat);
+        if (!mat.pbrMetallicRoughness) mat.pbrMetallicRoughness = {};
+        const pbr = mat.pbrMetallicRoughness;
+        if (orig.baseColorFactor) pbr.baseColorFactor = [...orig.baseColorFactor];
+        else delete pbr.baseColorFactor;
+        if (orig.baseColorTexture) pbr.baseColorTexture = orig.baseColorTexture;
+        else delete pbr.baseColorTexture;
+        if (orig.metallicRoughnessTexture) pbr.metallicRoughnessTexture = orig.metallicRoughnessTexture;
+        else delete pbr.metallicRoughnessTexture;
+        pbr.metallicFactor = orig.metallicFactor;
+        pbr.roughnessFactor = orig.roughnessFactor;
+        if (orig.emissiveTexture) mat.emissiveTexture = orig.emissiveTexture;
+        else delete mat.emissiveTexture;
+        if (orig.emissiveFactor) mat.emissiveFactor = [...orig.emissiveFactor];
+        else delete mat.emissiveFactor;
+        if (orig.normalTexture) mat.normalTexture = orig.normalTexture;
+        else delete mat.normalTexture;
+        mat.unlit = orig.unlit;
+    }
+
+    _flatten3dMaterialToStyle(mat, rgb) {
+        this._getOriginal3dMaterial(mat);
+        if (!mat.pbrMetallicRoughness) mat.pbrMetallicRoughness = {};
+        const pbr = mat.pbrMetallicRoughness;
+        pbr.baseColorFactor = [rgb[0], rgb[1], rgb[2], 1.0];
+        delete pbr.baseColorTexture;
+        delete pbr.metallicRoughnessTexture;
+        pbr.metallicFactor = 0.0;
+        pbr.roughnessFactor = 0.92;
+        delete mat.emissiveTexture;
+        delete mat.normalTexture;
+        mat.emissiveFactor = [0, 0, 0];
+        mat.unlit = false;
+    }
+
+    _apply3dTileMaterials(tileHeader, dataset, satellite, grayRgb, forceRefresh = false) {
         const gltf = tileHeader?.content?.gltf;
         if (!gltf || !Array.isArray(gltf.materials)) return;
 
-        const useSatelliteRoofs = satellite && this.viewState.renderSatelliteRoofs !== false;
+        const useRoofSkin = satellite && this.viewState.renderSatelliteRoofs !== false;
 
-        // Untextured LoD2/LoD3 datasets get real-life aerial photo roof skinning lazily when
-        // satellite roofs are enabled. Otherwise, skip vertex UV/triangle splitting for fast
-        // loading and shade directly with the map style's fill-extrusion-color.
-        if (dataset.appearance === 'untextured' && (useSatelliteRoofs || this._tileSkinState.has(tileHeader))) {
-            const state = useSatelliteRoofs
-                ? this._ensure3dTileRoofSkin(tileHeader, dataset)
-                : this._tileSkinState.get(tileHeader);
-            if (state) {
-                const r = grayRgb[0] / 255;
-                const g = grayRgb[1] / 255;
-                const b = grayRgb[2] / 255;
-                if (useSatelliteRoofs) {
-                    state.roofMat.pbrMetallicRoughness.baseColorTexture = state.roofTextureObj;
-                    state.roofMat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 1];
-                    state.roofMat.pbrMetallicRoughness.roughnessFactor = 0.90;
-                    state.wallMat.pbrMetallicRoughness.baseColorFactor = [...state.avgWallRgb, 1.0];
-                    state.wallMat.pbrMetallicRoughness.roughnessFactor = 0.92;
-                    this._load3dTileAerialTexture(tileHeader, state);
-                } else {
-                    delete state.roofMat.pbrMetallicRoughness.baseColorTexture;
-                    state.roofMat.pbrMetallicRoughness.baseColorFactor = [r, g, b, 1.0];
-                    state.roofMat.pbrMetallicRoughness.roughnessFactor = 0.92;
-                    state.wallMat.pbrMetallicRoughness.baseColorFactor = [r, g, b, 1.0];
-                    state.wallMat.pbrMetallicRoughness.roughnessFactor = 0.92;
+        if (useRoofSkin) {
+            const state = this._ensure3dTileRoofSkin(tileHeader, dataset);
+            const wallRgb = state ? state.avgWallRgb : [grayRgb[0] / 255, grayRgb[1] / 255, grayRgb[2] / 255];
+
+            // Textured provider materials keep/restore their own textures. Untextured primitives
+            // are handled by the roof/wall fallback materials prepared by _ensure3dTileRoofSkin.
+            for (const mat of gltf.materials) {
+                if (!mat || typeof mat !== 'object') continue;
+                if (state && (mat === state.roofMat || mat === state.wallMat)) continue;
+                try {
+                    if (this._is3dMaterialTextured(mat)) {
+                        this._restore3dMaterial(mat);
+                    } else {
+                        this._flatten3dMaterialToStyle(mat, wallRgb);
+                    }
+                } catch (_) {
+                    // Frozen glTF materials still receive ScenegraphLayer getColor
                 }
-                tileHeader.content.gltf = { ...gltf };
-                return;
             }
+
+            if (state) {
+                try {
+                    const roofPbr = state.roofMat.pbrMetallicRoughness;
+                    if (state.aerialLoaded && state.roofTextureObj) {
+                        roofPbr.baseColorTexture = state.roofTextureObj;
+                        roofPbr.baseColorFactor = [1, 1, 1, 1];
+                    } else {
+                        delete roofPbr.baseColorTexture;
+                        roofPbr.baseColorFactor = [0.49, 0.48, 0.47, 1.0];
+                    }
+                    roofPbr.metallicFactor = 0.0;
+                    roofPbr.roughnessFactor = 0.90;
+                    const wallPbr = state.wallMat.pbrMetallicRoughness;
+                    wallPbr.baseColorFactor = MapRenderer._srgbWallToLinearPbr(state.avgWallRgb);
+                    wallPbr.baseColorTexture = this._getWallFacadeTexture();
+                    wallPbr.metallicFactor = 0.0;
+                    wallPbr.roughnessFactor = 0.94;
+                    state.wallMat.unlit = false;
+                } catch (_) {}
+                // Skip aerial roof fetches on transient coarse parent tiles of textured city
+                // datasets (they render neutral slate roofs briefly until refined tiles swap in).
+                const mapZoom = this.map?.getZoom?.() ?? 16;
+                const isTransientCoarseParent = dataset?.appearance === 'textured'
+                    && Array.isArray(tileHeader?.children)
+                    && tileHeader.children.length > 0
+                    && Number.isFinite(tileHeader?.depth)
+                    && (tileHeader.depth <= 1 || (tileHeader.depth === 2 && mapZoom >= 15.8));
+                if (!isTransientCoarseParent) {
+                    this._load3dTileAerialTexture(tileHeader, state);
+                }
+            }
+            if (forceRefresh) {
+                try {
+                    tileHeader.content.gltf = { ...gltf };
+                } catch (_) {}
+            }
+            return;
         }
 
-        // Textured photogrammetry meshes (or untextured datasets without roof skinning):
-        const untexturedMap = !useSatelliteRoofs;
+        // Vector map mode or satellite mode without Satellite Roofs: provider textures and roof
+        // skinning are disabled. Release any roof-skin canvas RAM immediately and flatten every
+        // material to the existing style-coloured look.
+        const existingState = this._tileSkinState.get(tileHeader);
+        if (existingState && (existingState.canvas || existingState.roofTextureObj)) {
+            this._release3dTileSkinCanvas(tileHeader, existingState);
+        }
         const r = grayRgb[0] / 255;
         const g = grayRgb[1] / 255;
         const b = grayRgb[2] / 255;
-
         for (const mat of gltf.materials) {
             if (!mat || typeof mat !== 'object') continue;
-            let orig = this._orig3dMaterials.get(mat);
-            if (!orig) {
-                const pbr = mat.pbrMetallicRoughness || {};
-                orig = {
-                    baseColorFactor: pbr.baseColorFactor ? [...pbr.baseColorFactor] : null,
-                    baseColorTexture: pbr.baseColorTexture || null,
-                    metallicFactor: pbr.metallicFactor,
-                    roughnessFactor: pbr.roughnessFactor,
-                    metallicRoughnessTexture: pbr.metallicRoughnessTexture || null,
-                    emissiveTexture: mat.emissiveTexture || null,
-                    emissiveFactor: mat.emissiveFactor ? [...mat.emissiveFactor] : null,
-                    normalTexture: mat.normalTexture || null,
-                    unlit: mat.unlit
-                };
-                this._orig3dMaterials.set(mat, orig);
-            }
             try {
-                if (!mat.pbrMetallicRoughness) mat.pbrMetallicRoughness = {};
-                const pbr = mat.pbrMetallicRoughness;
-                if (untexturedMap) {
-                    pbr.baseColorFactor = [r, g, b, 1.0];
-                    delete pbr.baseColorTexture;
-                    delete pbr.metallicRoughnessTexture;
-                    pbr.metallicFactor = 0.0;
-                    pbr.roughnessFactor = 0.92;
-                    delete mat.emissiveTexture;
-                    delete mat.normalTexture;
-                    mat.emissiveFactor = [0, 0, 0];
-                    mat.unlit = false;
-                } else {
-                    if (orig.baseColorFactor) pbr.baseColorFactor = [...orig.baseColorFactor];
-                    else delete pbr.baseColorFactor;
-                    if (orig.baseColorTexture) pbr.baseColorTexture = orig.baseColorTexture;
-                    else delete pbr.baseColorTexture;
-                    if (orig.metallicRoughnessTexture) pbr.metallicRoughnessTexture = orig.metallicRoughnessTexture;
-                    else delete pbr.metallicRoughnessTexture;
-                    pbr.metallicFactor = orig.metallicFactor;
-                    pbr.roughnessFactor = orig.roughnessFactor;
-                    if (orig.emissiveTexture) mat.emissiveTexture = orig.emissiveTexture;
-                    else delete mat.emissiveTexture;
-                    if (orig.emissiveFactor) mat.emissiveFactor = [...orig.emissiveFactor];
-                    else delete mat.emissiveFactor;
-                    if (orig.normalTexture) mat.normalTexture = orig.normalTexture;
-                    else delete mat.normalTexture;
-                    mat.unlit = orig.unlit;
-                }
+                this._flatten3dMaterialToStyle(mat, [r, g, b]);
             } catch (_) {
                 // Frozen glTF materials still receive ScenegraphLayer getColor
             }
         }
+        if (forceRefresh) {
+            try {
+                tileHeader.content.gltf = { ...gltf };
+            } catch (_) {}
+        }
     }
 
     _reapplyAllLoaded3dTiles() {
+        if (this._tiles3dReapplyRaf) {
+            cancelAnimationFrame(this._tiles3dReapplyRaf);
+            this._tiles3dReapplyRaf = null;
+        }
+        const token = ++this._tiles3dReapplyToken;
         const satellite = this.viewState.renderSatelliteView === true;
+        const useRoofSkin = satellite && this.viewState.renderSatelliteRoofs !== false;
         const grayRgb = this._getStyleBuildingColorRgb();
+
+        if (!useRoofSkin) {
+            // Turning Realistic Buildings OFF or entering Vector mode: immediately free roof-skin
+            // canvases across all cached tiles so RAM drops back to baseline right away.
+            for (const entry of this._tiles3dEntries.values()) {
+                const tiles = entry.tileset?.tiles;
+                if (!Array.isArray(tiles)) continue;
+                const selectedSet = new Set(entry.tileset?.selectedTiles || []);
+                for (const tileHeader of tiles) {
+                    if (!tileHeader?.content) continue;
+                    this._apply3dTileVerticalAlignment(tileHeader, entry.dataset);
+                    this._apply3dTileMaterials(tileHeader, entry.dataset, satellite, grayRgb, selectedSet.has(tileHeader));
+                }
+            }
+            this._tiles3dSkinVersion++;
+            this._pushTiles3dLayers();
+            this.map?.triggerRepaint();
+            return;
+        }
+
+        // Turning Realistic Buildings ON: only skin currently visible (selected) tiles, and batch
+        // across animation frames (closest first) to avoid freezing the main thread or spiking RAM.
+        const work = [];
         for (const entry of this._tiles3dEntries.values()) {
-            const tiles = entry.tileset?.tiles;
-            if (!Array.isArray(tiles)) continue;
-            for (const tileHeader of tiles) {
-                if (!tileHeader?.content) continue;
-                this._apply3dTileVerticalAlignment(tileHeader, entry.dataset);
-                this._apply3dTileMaterials(tileHeader, entry.dataset, satellite, grayRgb);
+            const selected = entry.tileset?.selectedTiles;
+            if (!Array.isArray(selected) || selected.length === 0) continue;
+            const sorted = [...selected].sort((a, b) => (a._distanceToCamera || 0) - (b._distanceToCamera || 0));
+            for (const tileHeader of sorted) {
+                if (tileHeader?.content) {
+                    work.push({ tileHeader, dataset: entry.dataset });
+                }
             }
         }
-        this._tiles3dSkinVersion++;
-        this._pushTiles3dLayers();
-        this.map?.triggerRepaint();
+
+        if (work.length === 0) {
+            this._tiles3dSkinVersion++;
+            this._pushTiles3dLayers();
+            this.map?.triggerRepaint();
+            return;
+        }
+
+        const BATCH_SIZE = 6;
+        let idx = 0;
+        const step = () => {
+            this._tiles3dReapplyRaf = null;
+            if (token !== this._tiles3dReapplyToken || !this.map) return;
+            const end = Math.min(idx + BATCH_SIZE, work.length);
+            for (; idx < end; idx++) {
+                const { tileHeader, dataset } = work[idx];
+                if (!tileHeader?.content) continue;
+                this._apply3dTileVerticalAlignment(tileHeader, dataset);
+                this._apply3dTileMaterials(tileHeader, dataset, satellite, grayRgb, true);
+            }
+            this._tiles3dSkinVersion++;
+            this._pushTiles3dLayers();
+            this.map.triggerRepaint();
+            if (idx < work.length) {
+                this._tiles3dReapplyRaf = requestAnimationFrame(step);
+            }
+        };
+        step();
     }
 
     _check3dEntryReady(entry) {
         if (!entry || entry.ready) return;
         const ts = entry.tileset;
         const selected = ts?.selectedTiles;
-        const needsAerial = this.viewState.renderSatelliteView === true
-            && this.viewState.renderSatelliteRoofs !== false
-            && entry.dataset.appearance === 'untextured';
+        const wantsAerial = this.viewState.renderSatelliteView === true
+            && this.viewState.renderSatelliteRoofs !== false;
+        let needsAerial = false;
         let shouldStartFade = false;
         let hasAnyGeometryInView = false;
         if (Array.isArray(selected) && selected.length > 0) {
@@ -4019,11 +4747,15 @@ class MapRenderer {
             hasAnyGeometryInView = loaded > 0;
             const geomReady = loaded >= selected.length || (loaded >= 4 && loaded / selected.length >= 0.75);
             if (geomReady) {
+                const aerialTiles = wantsAerial
+                    ? loadedTiles.filter(t => this._tileSkinState.has(t))
+                    : [];
+                needsAerial = aerialTiles.length > 0;
                 if (!needsAerial) {
                     shouldStartFade = true;
                 } else {
-                    const skinned = loadedTiles.filter(t => this._tileSkinState.get(t)?.aerialLoaded).length;
-                    if (skinned >= Math.max(1, Math.ceil(loaded * 0.75))) {
+                    const skinned = aerialTiles.filter(t => this._tileSkinState.get(t)?.aerialLoaded).length;
+                    if (skinned >= Math.max(1, Math.ceil(aerialTiles.length * 0.75))) {
                         shouldStartFade = true;
                     }
                 }
@@ -4077,29 +4809,25 @@ class MapRenderer {
 
             this._pushTiles3dLayers();
 
-            // Smoothly fade fallback buildings out during crossfade, then hide once complete
-            const center = this.map?.getCenter?.();
-            const centerCovered = center && this._active3dEnhancements.some(ds => {
+            // Smoothly fade fallback buildings out during crossfade only when the whole viewport is
+            // covered by ready 3D datasets. When straddling the edge of a 3D dataset, leave
+            // uncovered buildings at full opacity and hand off per-footprint suppression once faded in.
+            const readyNow = this._active3dEnhancements.filter(ds => {
                 const entry = this._tiles3dEntries.get(ds.id);
                 if (!entry || !entry.ready) return false;
                 const sel = entry.tileset?.selectedTiles;
-                if (!Array.isArray(sel) || !sel.some(t => !!(t.content?.gltf || t.content?.attributes))) return false;
-                return this.mapEnhancements?.isInsideCoverage(ds, center.lng, center.lat);
+                return Array.isArray(sel) && sel.some(t => !!(t.content?.gltf || t.content?.attributes));
             });
-            if (centerCovered) {
-                const pitchFade = MapRenderer._buildingPitchFade(this.map.getPitch());
+            if (readyNow.length > 0) {
                 const fallbackFade = Math.max(0, 1 - maxFade);
-                if (this.satelliteBuildingsLayer && this.map.getLayer(SatelliteBuildingsLayer.LAYER_ID)) {
-                    if (fallbackFade <= 0.01) {
-                        this._syncNativeBuildingLayerVisibility();
-                    } else {
+                if (fallbackFade <= 0.01) {
+                    this._syncNativeBuildingLayerVisibility();
+                } else if (this._isViewportFullyCoveredBy3d(readyNow)) {
+                    const pitchFade = MapRenderer._buildingPitchFade(this.map.getPitch());
+                    if (this.satelliteBuildingsLayer && this.map.getLayer(SatelliteBuildingsLayer.LAYER_ID)) {
                         this.satelliteBuildingsLayer.setOpacity(Math.round(pitchFade * fallbackFade * 100) / 100);
-                    }
-                } else {
-                    const buildingLayerIds = this._getStyleCapabilities().building3dLayerIds || [];
-                    if (fallbackFade <= 0.01) {
-                        this._syncNativeBuildingLayerVisibility();
                     } else {
+                        const buildingLayerIds = this._getStyleCapabilities().building3dLayerIds || [];
                         buildingLayerIds.forEach(layerId => {
                             if (!this.map.getLayer(layerId)) return;
                             const baseOpacity = this._buildingBaseOpacities.get(layerId) ?? 1;
@@ -4136,14 +4864,36 @@ class MapRenderer {
         for (const [id, entry] of this._tiles3dEntries.entries()) {
             const ds = entry.dataset;
             const isActive = activeIds.has(id);
-            // Match standard MapLibre translucent buildings (0.55) when satellite is on but satellite roofs are off
-            const modeBaseOpacity = (satellite && !satRoofs) ? 0.55 : 1.0;
-            const opacity = isActive ? Math.round(pitchFade * modeBaseOpacity * entry.fadeProgress * 100) / 100 : 0;
+            const opacity = isActive ? Math.round(pitchFade * entry.fadeProgress * 100) / 100 : 0;
             // Keep visible whenever the dataset is active (even at low pitch or opacity 0) so
             // Tileset3D retains its viewport traversal and never requires panning to respawn tiles.
             const visible = isActive;
+            // Provider textures and roof skinning are only active with satellite + Satellite Roofs.
             const untexturedMap = !satRoofs;
             const tint = untexturedMap ? [...grayRgb, 255] : [255, 255, 255, 255];
+
+            const isTexturedDataset = ds.appearance === 'textured';
+            const tilesetLoadOptions = isTexturedDataset
+                ? {
+                    // Multi-LoD textured city tilesets (e.g. Tokyo PLATEAU) use zoom- and
+                    // distance-based LOD via _normalize3dTilesetLod() + _install3dFastTraverser().
+                    // Keep memoryAdjustedScreenSpaceError=false so SSE never oscillates during
+                    // pan/zoom, and maximumTilesSelected=0 because deck.gl 9.4.1 assumes I3S header.mbs.
+                    maximumScreenSpaceError: 24,
+                    memoryAdjustedScreenSpaceError: false,
+                    maxRequests: 8,
+                    maximumMemoryUsage: 256,
+                    maximumTilesSelected: 0
+                }
+                : {
+                    // Single-LoD leaf-only city tilesets (e.g. Hamburg LoD2, swisstopo) have empty
+                    // parent nodes with geometricError ~10-24m. Keep SSE moderate (10px) and
+                    // bounded requests/memory so dense cities like Zurich stay lean on RAM.
+                    maximumScreenSpaceError: 10,
+                    maxRequests: 10,
+                    maximumMemoryUsage: 128,
+                    maximumTilesSelected: 0
+                };
 
             layers.push(new deck.Tile3DLayer({
                 id: `reitti-tiles3d-${ds.id}`,
@@ -4155,36 +4905,40 @@ class MapRenderer {
                 // so deck.gl marks tile sublayers dirty and uploads the freshly painted roof canvas.
                 pointSize: 1 + (this._tiles3dSkinVersion % 1000) * 0.0001,
                 loadOptions: {
-                    tileset: {
-                        // Single-LoD leaf-only city tilesets (e.g. Hamburg LoD2, swisstopo) have empty
-                        // parent nodes with geometricError ~10-24m. Keep SSE low (4px) and memory budget
-                        // generous (512MB) so distant visible buildings render all the way to the horizon
-                        // instead of cutting off halfway up the screen.
-                        maximumScreenSpaceError: 4,
-                        maxRequests: 64,
-                        maximumMemoryUsage: 512,
-                        cullWithChildrenBounds: false
-                    }
+                    tileset: tilesetLoadOptions
                 },
                 onTilesetLoad: tileset => {
                     entry.tileset = tileset;
-                    this._installTilesetSelectionWrapper(tileset);
+                    // deck.gl 9.4.1 Tileset3D leaves its class-field maximumMemoryUsage at 32
+                    // regardless of options.maximumMemoryUsage; sync it explicitly.
+                    tileset.maximumMemoryUsage = tilesetLoadOptions.maximumMemoryUsage;
+                    this._install3dSafeCacheUnload(tileset);
+                    if (isTexturedDataset) {
+                        this._normalize3dTilesetLod(tileset);
+                        this._install3dFastTraverser(tileset);
+                    }
+                    this._installTilesetSelectionWrapper(tileset, ds);
                     this._kickTilesetWithMapViewport(ds.id, tileset);
                     this.map?.triggerRepaint();
                 },
                 onTileLoad: tileHeader => {
+                    this._prepare3dTileContent(tileHeader, ds);
                     this._apply3dTileVerticalAlignment(tileHeader, ds);
                     this._apply3dTileMaterials(
                         tileHeader,
                         ds,
                         this.viewState.renderSatelliteView === true,
-                        this._getStyleBuildingColorRgb()
+                        this._getStyleBuildingColorRgb(),
+                        false
                     );
                     const hasGeometry = !!(tileHeader?.content?.gltf || tileHeader?.content?.attributes);
                     if (hasGeometry) {
                         this._check3dEntryReady(entry);
                     }
                     this.map?.triggerRepaint();
+                },
+                onTileUnload: tileHeader => {
+                    this._dispose3dTileSkin(tileHeader);
                 },
                 onTileError: () => {},
                 _getMeshColor: () => tint,
@@ -4193,8 +4947,31 @@ class MapRenderer {
                         _lighting: 'pbr',
                         opacity,
                         getColor: tint,
+                        // Work around deck.gl 9.4.1 ScenegraphLayer leak: _destroyScenegraphAssets
+                        // destroys scenes/materials but never calls gltf.destroy() to delete
+                        // generatedTextures (WebGL Texture objects).
+                        getScene: (gltf) => {
+                            const scene = gltf?.scenes?.[0] || null;
+                            if (scene && typeof gltf.destroy === 'function' && !this._patched3dScenes.has(scene)) {
+                                this._patched3dScenes.add(scene);
+                                const origDestroy = scene.destroy.bind(scene);
+                                let gltfDestroyed = false;
+                                let origDestroyed = false;
+                                scene.destroy = () => {
+                                    if (!gltfDestroyed) {
+                                        gltfDestroyed = true;
+                                        try { gltf.destroy(); } catch (_) {}
+                                    }
+                                    if (!origDestroyed) {
+                                        origDestroyed = true;
+                                        return origDestroy();
+                                    }
+                                };
+                            }
+                            return scene;
+                        },
                         updateTriggers: {
-                            getColor: [satellite, grayRgb.join(','), terrainKey, this._tiles3dSkinVersion]
+                            getColor: [satellite, satRoofs, tint.join(','), grayRgb.join(','), terrainKey, this._tiles3dSkinVersion]
                         }
                     }
                 }
@@ -4268,7 +5045,349 @@ class MapRenderer {
         return Number.isFinite(tileset._reittiLastGroundElev) ? tileset._reittiLastGroundElev : null;
     }
 
-    _create3dSelectionViewport(vp, tileset) {
+    static _estimateTileRadiusMeters(node) {
+        const bv = node?.header?.boundingVolume || node?.boundingVolume;
+        if (Array.isArray(bv?.region) && bv.region.length >= 4) {
+            const [west, south, east, north] = bv.region;
+            const dLat = (north - south) * 6371000;
+            const dLng = (east - west) * 6371000 * Math.cos((south + north) * 0.5);
+            return Math.hypot(dLng, dLat) * 0.5;
+        }
+        if (Array.isArray(bv?.sphere) && bv.sphere.length >= 4) {
+            return bv.sphere[3];
+        }
+        if (Number.isFinite(node?.boundingVolume?.radius)) {
+            return node.boundingVolume.radius;
+        }
+        return 0;
+    }
+
+    /**
+     * Some hierarchical 3D Tiles datasets (notably MLIT PLATEAU) publish a flat geometricError
+     * across parent levels (e.g. 415.7 at depths 0..4, then 0 at depth 5), causing Tileset3D to
+     * skip coarse LoD parents and load hundreds of leaf tiles at once. Cap geometricError /
+     * lodMetricValue on non-empty REPLACE parents proportionally to their ground footprint radius
+     * so Tileset3D naturally renders coarse tiles in the distance / at lower zooms and refines
+     * smoothly as the user zooms in — covering the whole skyline with zero holes.
+     *
+     * Note: deck.gl 9.4.1 Tileset3D lazily clones per-viewport trees in tileset.roots[vp.id] from
+     * the raw tileset.tileset JSON on first traversal, so we normalize BOTH the raw JSON tree AND
+     * any already-instantiated Tile3DHeader roots.
+     */
+    _normalize3dTilesetLod(tileset, errorScale = 0.28) {
+        if (!tileset || tileset._reittiLodNormalized) return;
+        tileset._reittiLodNormalized = true;
+
+        // 1. Normalize raw tileset JSON so future _initializeTileHeaders() clones inherit capped
+        //    errors (Tiles3DLoader pre-populates rawNode.lodMetricValue alongside geometricError).
+        const visitRaw = (rawNode, depth) => {
+            if (!rawNode || depth > 32) return;
+            const children = rawNode.children || [];
+            const hasContent = !!rawNode.content?.uri && !String(rawNode.content.uri).endsWith('.json');
+            const isReplace = !rawNode.refine || rawNode.refine === 'REPLACE' || rawNode.refine === 2;
+            if (hasContent && isReplace && children.length > 0) {
+                const radiusM = MapRenderer._estimateTileRadiusMeters(rawNode);
+                if (radiusM > 0) {
+                    const capped = radiusM * errorScale;
+                    if (!Number.isFinite(rawNode.geometricError) || rawNode.geometricError > capped) {
+                        rawNode.geometricError = capped;
+                    }
+                    if (!Number.isFinite(rawNode.lodMetricValue) || rawNode.lodMetricValue > capped) {
+                        rawNode.lodMetricValue = capped;
+                    }
+                }
+            }
+            for (let i = 0; i < children.length; i++) {
+                visitRaw(children[i], depth + 1);
+            }
+        };
+        if (tileset.tileset?.root) {
+            visitRaw(tileset.tileset.root, 0);
+        }
+
+        // 2. Normalize already-instantiated Tile3DHeader trees (tileset.root + tileset.roots[*])
+        const visitHeader = (node, depth) => {
+            if (!node || depth > 32) return;
+            const children = node.children || [];
+            const hasContent = !node.hasEmptyContent
+                && !node.hasTilesetContent
+                && !!(node.header?.content?.uri || node.contentUrl);
+            const isReplace = !node.refine || node.refine === 'REPLACE' || node.refine === 2;
+            if (hasContent && isReplace && children.length > 0) {
+                const radiusM = MapRenderer._estimateTileRadiusMeters(node);
+                if (radiusM > 0) {
+                    const capped = radiusM * errorScale;
+                    if (!Number.isFinite(node.lodMetricValue) || node.lodMetricValue > capped) {
+                        node.lodMetricValue = capped;
+                    }
+                    if (node.header && (!Number.isFinite(node.header.geometricError) || node.header.geometricError > capped)) {
+                        node.header.geometricError = capped;
+                    }
+                }
+            }
+            for (let i = 0; i < children.length; i++) {
+                visitHeader(children[i], depth + 1);
+            }
+        };
+        if (tileset.root) {
+            visitHeader(tileset.root, 0);
+        }
+        if (tileset.roots && typeof tileset.roots === 'object') {
+            for (const vpRoot of Object.values(tileset.roots)) {
+                if (vpRoot && vpRoot !== tileset.root) {
+                    visitHeader(vpRoot, 0);
+                }
+            }
+        }
+    }
+
+    /**
+     * Prevents Tileset3D's LRU cache from evicting currently selected tiles or coarse fallback
+     * ancestors (depth <= 2). Without this, REPLACE refinement bails out when a sibling or parent
+     * has been evicted, causing visible blocks of buildings to vanish while panning or zooming.
+     */
+    _install3dSafeCacheUnload(tileset) {
+        const cache = tileset?._cache;
+        if (!cache || cache._reittiSafeUnload || !cache._list || !cache._sentinel) return;
+        cache._reittiSafeUnload = true;
+        cache.unloadTiles = (ts, unloadCallback) => {
+            const trim = cache._trimTiles;
+            cache._trimTiles = false;
+            const maxBytes = ts.maximumMemoryUsage * 1024 * 1024;
+            let node = cache._list.head;
+            while (node && node !== cache._sentinel && (ts.gpuMemoryUsageInBytes > maxBytes || trim)) {
+                const tile = node.item;
+                node = node.next;
+                if (tile && !tile.selected && tile.depth > 2) {
+                    cache.unloadTile(ts, tile, unloadCallback);
+                }
+            }
+        };
+    }
+
+    /**
+     * Replaces loaders.gl's default TilesetTraverser loop on multi-LoD REPLACE tilesets to fix
+     * three severe loading bottlenecks in deck.gl 9.4.1:
+     *   1. Early-return in updateAndPushChildren serialized sibling downloads 1-by-1 at every depth.
+     *   2. Off-screen siblings were downloaded and blocked replacing their parent.
+     *   3. Every intermediate ancestor (d0..dN-1) had to download before requesting target-LOD tiles.
+     *
+     * Instead, each visible depth-2 (~750m) block acts as a pinned coarse fallback anchor while all
+     * visible target-LOD descendants stream in parallel in a single burst, swapping cleanly per
+     * block with zero Z-fighting and zero off-screen waste.
+     */
+    _install3dFastTraverser(tileset) {
+        const traverser = tileset?._traverser;
+        if (!traverser || traverser._reittiFastTraverser) return;
+        traverser._reittiFastTraverser = true;
+        // Track anchors that have already transitioned to finer descendants (WeakSet because
+        // loaders.gl seals Tile3DHeader instances). Once refined, panning or zooming out keeps
+        // already-loaded finer blocks on screen instead of reverting the whole ~1.5km d2 block.
+        const refinedAnchors = new WeakSet();
+
+        traverser.executeTraversal = function(root, frameState) {
+            if (!root || !root.isVisibleAndInRequestVolume) {
+                this.options.onTraversalEnd(frameState);
+                return;
+            }
+
+            const visibleChildrenMap = new Map();
+            const getVisibleChildren = (node) => {
+                let vis = visibleChildrenMap.get(node);
+                if (vis) return vis;
+                this.updateChildTiles(node, frameState);
+                const children = node.children || [];
+                vis = [];
+                for (let i = 0; i < children.length; i++) {
+                    if (children[i].isVisibleAndInRequestVolume) {
+                        vis.push(children[i]);
+                    }
+                }
+                if (vis.length > 1) {
+                    vis.sort(this.compareDistanceToCamera.bind(this));
+                }
+                visibleChildrenMap.set(node, vis);
+                return vis;
+            };
+
+            const hasLoadedVisibleDescendant = (node) => {
+                if (!node || !node.hasChildren) return false;
+                const vis = getVisibleChildren(node);
+                for (let i = 0; i < vis.length; i++) {
+                    const c = vis[i];
+                    if (c.hasRenderContent && c.contentAvailable) return true;
+                    if (c.hasChildren && hasLoadedVisibleDescendant(c)) return true;
+                }
+                return false;
+            };
+
+            const canRenderWithoutHoles = (node) => {
+                if (!node.isVisibleAndInRequestVolume) return true;
+                if (node.hasTilesetContent && !node.hasChildren) return false;
+                if (!this.canTraverse(node, frameState)) {
+                    if (!node.hasRenderContent || node.contentAvailable) return true;
+                    // On zoom-out, if an unloaded coarser tile's visible children are already
+                    // loaded in GPU memory, keep rendering them with zero holes and zero fetches.
+                    if (node.hasChildren) {
+                        const vis = getVisibleChildren(node);
+                        if (vis.length > 0) {
+                            for (let i = 0; i < vis.length; i++) {
+                                if (!canRenderWithoutHoles(vis[i])) return false;
+                            }
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+                const vis = getVisibleChildren(node);
+                if (vis.length === 0) return true;
+                const isAdd = node.refine === 1 || node.refine === 'ADD';
+                if (isAdd) return node.hasRenderContent ? node.contentAvailable : true;
+                if (node.hasRenderContent && node.contentAvailable) return true;
+                for (let i = 0; i < vis.length; i++) {
+                    if (!canRenderWithoutHoles(vis[i])) return false;
+                }
+                return true;
+            };
+
+            const canReplace = (node) => {
+                const vis = getVisibleChildren(node);
+                if (vis.length === 0) return true;
+                for (let i = 0; i < vis.length; i++) {
+                    if (!canRenderWithoutHoles(vis[i])) return false;
+                }
+                return true;
+            };
+
+            const selectLoadedDescendants = (node, selDepth) => {
+                const vis = getVisibleChildren(node);
+                const nextDepth = node.hasRenderContent ? selDepth + 1 : selDepth;
+                for (let i = 0; i < vis.length; i++) {
+                    const c = vis[i];
+                    c._selectionDepth = nextDepth;
+                    this.touchTile(c, frameState);
+                    if (c.hasRenderContent && c.contentAvailable) {
+                        if (c.hasChildren && this.canTraverse(c, frameState) && hasLoadedVisibleDescendant(c)) {
+                            selectLoadedDescendants(c, nextDepth);
+                        } else {
+                            this.selectTile(c, frameState);
+                        }
+                    } else if (c.hasChildren && hasLoadedVisibleDescendant(c)) {
+                        selectLoadedDescendants(c, nextDepth);
+                    } else if (c.hasRenderContent) {
+                        this.loadTile(c, frameState);
+                    }
+                }
+            };
+
+            const requestTargets = (node, selDepth) => {
+                if (!node || !node.isVisibleAndInRequestVolume) return;
+                node._selectionDepth = selDepth;
+                this.touchTile(node, frameState);
+                if (node.hasTilesetContent && !node.hasChildren) {
+                    this.emptyTiles[node.id] = node;
+                    this.loadTile(node, frameState);
+                    return;
+                }
+                if (!this.canTraverse(node, frameState)) {
+                    if (node.hasRenderContent) {
+                        this.loadTile(node, frameState);
+                    } else {
+                        this.emptyTiles[node.id] = node;
+                    }
+                    return;
+                }
+                const vis = getVisibleChildren(node);
+                const nextDepth = node.hasRenderContent ? selDepth + 1 : selDepth;
+                for (let i = 0; i < vis.length; i++) {
+                    requestTargets(vis[i], nextDepth);
+                }
+            };
+
+            const visit = (node, selDepth) => {
+                if (!node || !node.isVisibleAndInRequestVolume) return;
+                node._selectionDepth = selDepth;
+                this.touchTile(node, frameState);
+
+                if (node.hasTilesetContent && !node.hasChildren) {
+                    this.emptyTiles[node.id] = node;
+                    this.loadTile(node, frameState);
+                    return;
+                }
+
+                if (!this.canTraverse(node, frameState)) {
+                    if (node.hasRenderContent && node.contentAvailable) {
+                        this.selectTile(node, frameState);
+                    } else if (node.hasChildren && hasLoadedVisibleDescendant(node)) {
+                        // Zoomed out over already-loaded finer tiles: keep them rendered instead
+                        // of clearing blocks to download a coarser parent with fewer buildings.
+                        selectLoadedDescendants(node, selDepth);
+                    } else if (node.hasRenderContent) {
+                        this.loadTile(node, frameState);
+                    } else {
+                        this.emptyTiles[node.id] = node;
+                    }
+                    return;
+                }
+
+                const vis = getVisibleChildren(node);
+                if (vis.length === 0) return;
+
+                const nextDepth = node.hasRenderContent ? selDepth + 1 : selDepth;
+                const isAdd = node.refine === 1 || node.refine === 'ADD';
+                if (isAdd) {
+                    if (node.hasRenderContent) {
+                        this.loadTile(node, frameState);
+                        this.selectTile(node, frameState);
+                    }
+                    for (let i = 0; i < vis.length; i++) {
+                        visit(vis[i], nextDepth);
+                    }
+                    return;
+                }
+
+                // REPLACE refinement: depth-2 blocks (and already-loaded finer parents) act as
+                // fallback anchors; unloaded shallower/intermediate levels are skipped cleanly.
+                const isAnchor = node.hasRenderContent && (node.contentAvailable || node.depth === 2);
+                if (!isAnchor) {
+                    for (let i = 0; i < vis.length; i++) {
+                        visit(vis[i], nextDepth);
+                    }
+                    return;
+                }
+
+                if (canReplace(node)) {
+                    refinedAnchors.add(node);
+                    for (let i = 0; i < vis.length; i++) {
+                        visit(vis[i], nextDepth);
+                    }
+                } else if (refinedAnchors.has(node) && hasLoadedVisibleDescendant(node)) {
+                    // Already refined once: keep all loaded visible descendants rendered and stream
+                    // only newly-exposed edge tiles instead of reverting the whole d2 block.
+                    for (let i = 0; i < vis.length; i++) {
+                        visit(vis[i], nextDepth);
+                    }
+                } else {
+                    refinedAnchors.delete(node);
+                    this.loadTile(node, frameState);
+                    this.selectTile(node, frameState);
+                    for (let i = 0; i < vis.length; i++) {
+                        requestTargets(vis[i], nextDepth);
+                    }
+                }
+            };
+
+            visit(root, 1);
+
+            const now = Date.now();
+            if (this.traversalFinished(frameState) || now - this.lastUpdate > this.updateDebounceTime) {
+                this.lastUpdate = now;
+                this.options.onTraversalEnd(frameState);
+            }
+        };
+    }
+
+    _create3dSelectionViewport(vp, tileset, dataset = null) {
         if (!vp || typeof deck === 'undefined' || !deck.WebMercatorViewport) return vp;
         if (!Number.isFinite(vp.longitude) || !Number.isFinite(vp.latitude) || !Number.isFinite(vp.zoom)) {
             return vp;
@@ -4282,6 +5401,7 @@ class MapRenderer {
                 targetElev = estElev;
             }
         }
+        const farZMultiplier = 4.5;
         try {
             return new deck.WebMercatorViewport({
                 id: vp.id,
@@ -4294,7 +5414,7 @@ class MapRenderer {
                 bearing: vp.bearing,
                 position: [0, 0, targetElev],
                 nearZMultiplier: 0.01,
-                farZMultiplier: 10,
+                farZMultiplier,
                 fovy: vp.fovy
             });
         } catch (_) {
@@ -4302,7 +5422,7 @@ class MapRenderer {
         }
     }
 
-    _installTilesetSelectionWrapper(tileset) {
+    _installTilesetSelectionWrapper(tileset, dataset = null) {
         if (!tileset || tileset._reittiSelectionWrapped || typeof tileset.selectTiles !== 'function') return;
         tileset._reittiSelectionWrapped = true;
         const origSelectTiles = tileset.selectTiles.bind(tileset);
@@ -4311,7 +5431,7 @@ class MapRenderer {
                 return origSelectTiles(viewports);
             }
             const list = Array.isArray(viewports) ? viewports : [viewports];
-            const adjusted = list.map(vp => this._create3dSelectionViewport(vp, tileset));
+            const adjusted = list.map(vp => this._create3dSelectionViewport(vp, tileset, dataset));
             return origSelectTiles(adjusted);
         };
     }
@@ -4359,7 +5479,7 @@ class MapRenderer {
                             bearing: this.map.getBearing(),
                             position: [0, 0, Number.isFinite(elev) ? elev : 0],
                             nearZMultiplier: 0.01,
-                            farZMultiplier: 10
+                            farZMultiplier: 4.5
                         });
                         ts.selectTiles([freshVp])
                             .then(() => {
@@ -4431,13 +5551,29 @@ class MapRenderer {
             cancelAnimationFrame(this._tiles3dFlushRaf);
             this._tiles3dFlushRaf = null;
         }
+        if (this._tiles3dReapplyRaf) {
+            cancelAnimationFrame(this._tiles3dReapplyRaf);
+            this._tiles3dReapplyRaf = null;
+        }
+        this._tiles3dReapplyToken++;
+        this._tiles3dAerialQueue.length = 0;
         if (this._tiles3dSkinRefreshTimer) {
             clearTimeout(this._tiles3dSkinRefreshTimer);
             this._tiles3dSkinRefreshTimer = null;
         }
         for (const entry of this._tiles3dEntries.values()) {
             if (entry.graceTimer) clearTimeout(entry.graceTimer);
+            this._dispose3dTilesetSkins(entry.tileset);
         }
+        for (const entry of this._tiles3dAerialCache.values()) {
+            if (!entry) continue;
+            entry.evicted = true;
+            entry.promise?.then(bitmap => {
+                try { bitmap?.close?.(); } catch (_) {}
+                entry.bitmap = null;
+            }).catch(() => {});
+        }
+        this._tiles3dAerialCache.clear();
         this._tiles3dEntries.clear();
         this._active3dEnhancements = [];
         this._loaded3dEnhancementIds.clear();
@@ -4471,15 +5607,17 @@ class MapRenderer {
             const satellite = this.viewState.renderSatelliteView === true;
             const mode = satellite ? 'satellite' : 'map';
             const terrainKey = this.map.getTerrain() ? 'terrain' : 'flat';
-            const active = this.mapEnhancements.getBuildings3dForBounds(
-                [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], zoom, mode);
+            const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+            const active = this.mapEnhancements.getBuildings3dForBounds(bbox, zoom, mode);
 
             const grayRgb = this._getStyleBuildingColorRgb();
             const satRoofsKey = (satellite && this.viewState.renderSatelliteRoofs !== false) ? 'roofs' : 'plain';
             const materialKey = `${mode}:${satRoofsKey}:${terrainKey}:${grayRgb.join(',')}`;
             const activeIdsKey = active.map(d => d.id).sort().join(',');
             const signature = `${materialKey}:${activeIdsKey}`;
-            if (signature === this._lastTiles3dSignature) {
+            const hasInactiveEntries = this._tiles3dEntries.size > active.length;
+            if (signature === this._lastTiles3dSignature && !hasInactiveEntries) {
+                this._sync3dTileTextureResolution();
                 this._syncNativeBuildingLayerVisibility();
                 return;
             }
@@ -4490,8 +5628,11 @@ class MapRenderer {
             const hadActive = this._active3dEnhancements.length > 0;
             this._active3dEnhancements = active;
 
-            // Retain up to 2 recently visited datasets in memory (hidden when inactive) so zooming
-            // out and back in or panning back renders instantaneously.
+            // Keep already-loaded 3D datasets warm (mounted with visible:false) while the viewport
+            // still overlaps their coverage within 3 zoom levels of minZoom (mirroring imagery
+            // keepWarm), so zooming out briefly and back in restores buildings instantaneously
+            // without re-fetching or rebuilding tiles. Evict once the user pans away or zooms out
+            // further so GPU memory is freed cleanly.
             const activeIds = new Set(active.map(d => d.id));
             const nowMs = Date.now();
             for (const ds of active) {
@@ -4500,19 +5641,37 @@ class MapRenderer {
                     existing.lastUsedAt = nowMs;
                 }
             }
-            const inactiveEntries = [...this._tiles3dEntries.entries()]
-                .filter(([id]) => !activeIds.has(id))
-                .sort((a, b) => (a[1].lastUsedAt || 0) - (b[1].lastUsedAt || 0));
-            const maxRetainedInactive = 2;
-            for (let i = 0; i < inactiveEntries.length - maxRetainedInactive; i++) {
-                const [id, entry] = inactiveEntries[i];
+            const retainedInactive = [];
+            let evictedAny = false;
+            for (const [id, entry] of [...this._tiles3dEntries.entries()]) {
+                if (activeIds.has(id)) continue;
+                const ds = entry.dataset;
+                const keepWarm = ds
+                    && zoom >= Math.max(0, (ds.minZoom ?? 15) - 3)
+                    && this.mapEnhancements._coverageIntersectsBounds(ds, bbox[0], bbox[1], bbox[2], bbox[3]);
+                if (keepWarm) {
+                    retainedInactive.push([id, entry]);
+                } else {
+                    if (entry.graceTimer) clearTimeout(entry.graceTimer);
+                    this._dispose3dTilesetSkins(entry.tileset);
+                    this._tiles3dEntries.delete(id);
+                    this._loaded3dEnhancementIds.delete(id);
+                    evictedAny = true;
+                }
+            }
+            retainedInactive.sort((a, b) => (a[1].lastUsedAt || 0) - (b[1].lastUsedAt || 0));
+            const maxRetainedWarm = 6;
+            for (let i = 0; i < retainedInactive.length - maxRetainedWarm; i++) {
+                const [id, entry] = retainedInactive[i];
                 if (entry.graceTimer) clearTimeout(entry.graceTimer);
+                this._dispose3dTilesetSkins(entry.tileset);
                 this._tiles3dEntries.delete(id);
                 this._loaded3dEnhancementIds.delete(id);
+                evictedAny = true;
             }
 
             if (active.length === 0) {
-                if (this._tiles3dDeckOverlay && this._tiles3dEntries.size > 0) {
+                if (this._tiles3dDeckOverlay && (hadActive || evictedAny)) {
                     this._pushTiles3dLayers();
                 }
                 if (hadActive) {
@@ -4555,6 +5714,7 @@ class MapRenderer {
                     this._kickTilesetWithMapViewport(ds.id, entry.tileset);
                 }
             }
+            this._sync3dTileTextureResolution();
             this._syncNativeBuildingLayerVisibility();
         }).catch(err => {
             console.warn('Enhancement 3D sync failed', err);

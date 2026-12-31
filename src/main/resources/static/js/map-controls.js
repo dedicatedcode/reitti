@@ -196,8 +196,8 @@ class MapControls {
         } else {
             this._disableSatellite();
         }
-        const isSatelliteRoofsEnabled = localStorage.getItem('displaySatelliteRoofs') !== 'false';
-        if (isSatelliteRoofsEnabled) {
+        const isRealisticBuildingsEnabled = localStorage.getItem('displayRealisticBuildings') !== 'false';
+        if (isRealisticBuildingsEnabled) {
             this._enableSatelliteRoofs();
         } else {
             this._disableSatelliteRoofs();
@@ -372,7 +372,7 @@ class MapControls {
 
     _enableSatelliteRoofs() {
         const span = this.toggleSatelliteRoofsBtn.querySelector('span');
-        localStorage.setItem('displaySatelliteRoofs', 'true');
+        localStorage.setItem('displayRealisticBuildings', 'true');
         this.toggleSatelliteRoofsBtn.classList.add('active');
         span.textContent = t('map.display-control.satellite-roofs.enabled.text');
         this.toggleSatelliteRoofsBtn.title = t('map.display-control.satellite-roofs.enabled.title');
@@ -380,7 +380,7 @@ class MapControls {
 
     _disableSatelliteRoofs() {
         const span = this.toggleSatelliteRoofsBtn.querySelector('span');
-        localStorage.setItem('displaySatelliteRoofs', 'false');
+        localStorage.setItem('displayRealisticBuildings', 'false');
         this.toggleSatelliteRoofsBtn.classList.remove('active');
         span.textContent = t('map.display-control.satellite-roofs.disabled.text');
         this.toggleSatelliteRoofsBtn.title = t('map.display-control.satellite-roofs.disabled.title');

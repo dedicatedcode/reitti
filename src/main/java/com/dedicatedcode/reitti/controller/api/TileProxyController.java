@@ -606,6 +606,22 @@ public class TileProxyController {
             }
             node.set("vertical", vertical);
         }
+        if (dataset.color() != null) {
+            ObjectNode color = objectMapper.createObjectNode();
+            if (dataset.color().saturation() != null) {
+                color.put("saturation", dataset.color().saturation());
+            }
+            if (dataset.color().contrast() != null) {
+                color.put("contrast", dataset.color().contrast());
+            }
+            if (dataset.color().brightnessMin() != null) {
+                color.put("brightnessMin", dataset.color().brightnessMin());
+            }
+            if (dataset.color().brightnessMax() != null) {
+                color.put("brightnessMax", dataset.color().brightnessMax());
+            }
+            node.set("color", color);
+        }
         return node;
     }
 
@@ -703,12 +719,13 @@ public class TileProxyController {
                 responseHeaders.setContentType(MediaType.parseMediaType(contentType));
                 responseHeaders.setCacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePublic().immutable());
                 responseHeaders.add("Access-Control-Allow-Origin", "*");
-                response.headers()
-                        .firstValue(HttpHeaders.CONTENT_ENCODING)
-                        .ifPresent(encoding -> responseHeaders.add(HttpHeaders.CONTENT_ENCODING, encoding));
-                response.headers()
-                        .firstValue(HttpHeaders.CONTENT_LENGTH)
-                        .ifPresent(length -> responseHeaders.add(HttpHeaders.CONTENT_LENGTH, length));
+                Optional<String> upstreamEncoding = response.headers().firstValue(HttpHeaders.CONTENT_ENCODING);
+                if (upstreamEncoding.isPresent()) {
+                    responseHeaders.add(HttpHeaders.CONTENT_ENCODING, upstreamEncoding.get());
+                    response.headers()
+                            .firstValue(HttpHeaders.CONTENT_LENGTH)
+                            .ifPresent(length -> responseHeaders.add(HttpHeaders.CONTENT_LENGTH, length));
+                }
                 response.headers()
                         .firstValue("X-Cache-Status")
                         .ifPresent(cacheStatus -> responseHeaders.add("X-Cache-Status", cacheStatus));

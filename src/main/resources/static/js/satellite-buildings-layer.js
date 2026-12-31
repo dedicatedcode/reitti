@@ -132,6 +132,7 @@ void main() {
         this.program = null;
         this.loc = {};
         this.aniso = null;
+        this.maxTexSize = 2048;
         this.lost = false;
 
         this.chunkZoom = 16;
@@ -142,6 +143,7 @@ void main() {
         this.enhancementManager = options.enhancementManager || window.reittiMapEnhancements || null;
         this.suppressed3dDatasets = [];
         this.suppressed3dSignature = '';
+        this.loading3dDatasets = [];
 
         this.chunks = new Map();       // "cx/cy" -> chunk object
         this.bitmapCache = new Map();  // "sourceId:z/x/y" -> { bitmap, usedFrame }
@@ -158,13 +160,31 @@ void main() {
         this.terrainDirty = false;
         this.rebuildTimer = null;
         this.terrainTimer = null;
+        this._idleRebuildPending = true;
+        this._emptyRebuildRetries = 0;
 
-        this._onMoveEnd = () => this._scheduleRebuild(60);
-        this._onIdle = () => this._scheduleRebuild(0);
+        this._onMoveEnd = () => {
+            this._idleRebuildPending = true;
+            this._emptyRebuildRetries = 0;
+            if (this.map && this.map.getZoom() > 15.001) {
+                this._scheduleRebuild(60);
+            }
+        };
+        this._onIdle = () => {
+            if (!this._idleRebuildPending) return;
+            this._idleRebuildPending = false;
+            if (this.map && this.map.getZoom() > 15.001) {
+                this._scheduleRebuild(0);
+            }
+        };
         this._onSourceData = (e) => {
             if (!e || !e.sourceId) return;
             if (e.sourceId === this.buildingSourceId && e.isSourceLoaded) {
-                this._scheduleRebuild(150);
+                this._idleRebuildPending = true;
+                this._emptyRebuildRetries = 0;
+                if (this.map && this.map.getZoom() > 15.001) {
+                    this._scheduleRebuild(150);
+                }
             } else if (this.map?.getTerrain()?.source && e.sourceId === this.map.getTerrain().source) {
                 this._scheduleTerrainRefresh(250);
             }
@@ -363,6 +383,7 @@ void main() {
         this.aniso = anisoExt
             ? { ext: anisoExt, max: Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) }
             : null;
+        this.maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
     }
 
     static _lngLatToTile(lng, lat, z) {
@@ -433,7 +454,13 @@ void main() {
         }
         this.chunks.clear();
         this.geometryDirty = true;
+        this._idleRebuildPending = true;
+        this._emptyRebuildRetries = 0;
         this.map?.triggerRepaint();
+    }
+
+    setLoading3dDatasets(datasets) {
+        this.loading3dDatasets = Array.isArray(datasets) ? datasets : [];
     }
 
     _insideSuppressedBuilding3d(lng, lat) {
@@ -446,13 +473,26 @@ void main() {
         return false;
     }
 
+    _isChunkInsideLoadingBuilding3d(cx, cy) {
+        if (!this.enhancementManager || this.loading3dDatasets.length === 0) return false;
+        const n = 2 ** this.chunkZoom;
+        const lng = ((cx + 0.5) / n) * 360 - 180;
+        const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (cy + 0.5)) / n))) * 180) / Math.PI;
+        for (let i = 0; i < this.loading3dDatasets.length; i++) {
+            if (this.enhancementManager.isInsideCoverage(this.loading3dDatasets[i], lng, lat)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     _rebuildVisibleChunks() {
         const forceTerrainRebuild = this.terrainDirty;
         this.geometryDirty = false;
         this.terrainDirty = false;
 
         if (!this.map || !this.buildingSourceId) return;
-        if (this.map.getZoom() < 13) return;
+        if (this.map.getZoom() <= 15.001) return;
         if (!this.map.getSource(this.buildingSourceId)) return;
 
         let features;
@@ -558,6 +598,8 @@ void main() {
             }
 
             const verts = [];
+            let minZ = Infinity;
+            let maxZ = -Infinity;
             const pushVertex = (px, py, groundZ, relZ, nx, ny, nz, uNorm, vNorm, vFrac, isRoof, heightAboveBase) => {
                 verts.push(px, py, groundZ, relZ, nx, ny, nz, uNorm, vNorm, vFrac, isRoof, heightAboveBase);
             };
@@ -569,6 +611,10 @@ void main() {
                     const elev = this.map.queryTerrainElevation([item.centroidLng, item.centroidLat]);
                     if (Number.isFinite(elev)) groundZ = elev;
                 }
+                const topZ = groundZ + item.height;
+                const botZ = groundZ + (item.minHeight > 0 ? item.minHeight : skirtMeters);
+                if (botZ < minZ) minZ = botZ;
+                if (topZ > maxZ) maxZ = topZ;
 
                 const cleanRings = [];
                 for (let r = 0; r < item.rings.length; r++) {
@@ -660,6 +706,8 @@ void main() {
                     satGrid: null,
                     uploadedSubtiles: new Set(),
                     signature: '',
+                    minZ: 0,
+                    maxZ: 60,
                     usedFrame: this.frame
                 };
                 this.chunks.set(chunkKey, chunk);
@@ -667,6 +715,8 @@ void main() {
             chunk.pendingData = new Float32Array(verts);
             chunk.vertexCount = verts.length / 12;
             chunk.signature = signature;
+            chunk.minZ = Number.isFinite(minZ) ? minZ : 0;
+            chunk.maxZ = Number.isFinite(maxZ) ? maxZ : 60;
             chunk.usedFrame = this.frame;
         }
     }
@@ -705,32 +755,58 @@ void main() {
         chunk.pendingData = null;
     }
 
-    _ensureChunkTexture(gl, chunk) {
-        let subZ = Math.min(this.satMaxZoom, this.chunkZoom + 1);
-        // Step up to +2 zoom levels (e.g. z18 on z16 chunks = 4x sharper rooftops) whenever
-        // high-resolution regional orthoimagery (maxZoom >= 19, e.g. Berlin/NL/CH) covers the chunk.
-        if (this.enhancementManager && this.enhancementManager.hasLoaded()) {
+    _desiredChunkSubZoom(chunk, zoom, chunkDist) {
+        const baseZ = Math.min(this.satMaxZoom, this.chunkZoom);
+        if (zoom < 16.2) {
+            // At z15-16.2 MapLibre's ground layer is z15-z16; matching z16 avoids fetching thousands
+            // of oversampled z18 tiles for tiny distant buildings and reuses MapLibre's HTTP cache.
+            return baseZ;
+        }
+        if (zoom < 17.2) {
+            return chunkDist <= 3.5 ? Math.min(this.satMaxZoom, this.chunkZoom + 1) : baseZ;
+        }
+        // Close-up (zoom >= 17.2): step up to +2 zoom levels (e.g. z18 on z16 chunks = 4x sharper
+        // rooftops) on nearby chunks covered by high-resolution regional orthoimagery.
+        if (chunkDist <= 2.5 && this.enhancementManager && this.enhancementManager.hasLoaded()) {
             const regional = this.enhancementManager.getImageryForTile(this.chunkZoom, chunk.cx, chunk.cy);
             if (regional.length > 0 && (regional[0].maxZoom ?? 0) >= this.chunkZoom + 2) {
-                const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
                 const hiFactor = 4; // 2^(+2)
                 const hiPx = (hiFactor + 2) * SatelliteBuildingsLayer.SUBTILE_PX; // 6 * 256 = 1536
-                if (hiPx <= maxTex) {
-                    subZ = Math.min(regional[0].maxZoom, this.chunkZoom + 2);
+                if (hiPx <= this.maxTexSize) {
+                    return Math.min(regional[0].maxZoom, this.chunkZoom + 2);
                 }
             }
         }
-        const factor = Math.max(1, 2 ** (subZ - this.chunkZoom)); // 4 for regional hi-res, 2 for standard
+        if (chunkDist <= 4.5) {
+            return Math.min(this.satMaxZoom, this.chunkZoom + 1);
+        }
+        return baseZ;
+    }
+
+    _ensureChunkTexture(gl, chunk, zoom, chunkDist) {
+        const desiredSubZ = this._desiredChunkSubZoom(chunk, zoom, chunkDist);
+        let subZ = desiredSubZ;
+
+        if (chunk.satTex && chunk.satGrid) {
+            const currentSubZ = chunk.satGrid.subZ;
+            // Upgrade smoothly when zooming in closer; keep existing higher-res textures when
+            // zooming slightly out to avoid flashing or re-fetching, only downgrading distant
+            // 1536px chunks once zoomed well back out (< 16.0).
+            const shouldDowngrade = currentSubZ >= this.chunkZoom + 2 && zoom < 16.0 && chunkDist > 3.5;
+            if (desiredSubZ <= currentSubZ && !shouldDowngrade) {
+                subZ = currentSubZ;
+            } else if (desiredSubZ !== currentSubZ) {
+                gl.deleteTexture(chunk.satTex);
+                chunk.satTex = null;
+                chunk.satGrid = null;
+                chunk.uploadedSubtiles.clear();
+            }
+        }
+
+        const factor = Math.max(1, 2 ** (subZ - this.chunkZoom)); // 4 for regional hi-res, 2 for standard, 1 for z16
         const pad = 1; // 1 sub-tile padding on every side handles buildings straddling chunk edges
         const gridDim = factor + pad * 2; // 6x6 (1536px), 4x4 (1024px), or 3x3 (768px)
         const texPx = gridDim * SatelliteBuildingsLayer.SUBTILE_PX;
-
-        if (chunk.satTex && chunk.satGrid && chunk.satGrid.subZ !== subZ) {
-            gl.deleteTexture(chunk.satTex);
-            chunk.satTex = null;
-            chunk.satGrid = null;
-            chunk.uploadedSubtiles.clear();
-        }
 
         if (!chunk.satTex) {
             const tex = gl.createTexture();
@@ -765,6 +841,11 @@ void main() {
         }
 
         if (!this.satTileTemplate) return;
+
+        // Avoid competing with actively-loading regional 3D Tiles for HTTP connections: still
+        // upload any roof bitmaps already in memory, but skip initiating new network fetches for
+        // chunks that are about to be replaced by incoming 3D Tiles.
+        const deferNetworkFetch = this._isChunkInsideLoadingBuilding3d(chunk.cx, chunk.cy);
 
         const g = chunk.satGrid;
         const maxTile = (2 ** g.subZ) - 1;
@@ -825,7 +906,7 @@ void main() {
                     const fetchList = alreadyHasFallback
                         ? candidates.slice(0, candidates.findIndex(c => chunk.uploadedSubtiles.has(c.key)))
                         : candidates;
-                    if (fetchList.length > 0) {
+                    if (fetchList.length > 0 && !deferNetworkFetch) {
                         const isCore = dx >= g.pad && dx < g.pad + g.factor && dy >= g.pad && dy < g.pad + g.factor;
                         this._requestSatelliteSubtile(g.subZ, tx, ty, fetchList, chunk.key, isCore);
                     }
@@ -852,12 +933,12 @@ void main() {
                 const ds = regional[i];
                 if (ds && ds.url && !seen.has(ds.url)) {
                     seen.add(ds.url);
-                    result.push({ id: ds.id, url: ds.url, key: `${ds.id}:${z}/${x}/${y}` });
+                    result.push({ id: ds.id, url: ds.url, color: ds.color || null, key: `${ds.id}:${z}/${x}/${y}` });
                 }
             }
         }
         if (this.satTileTemplate && !seen.has(this.satTileTemplate)) {
-            result.push({ id: 'global', url: this.satTileTemplate, key: `global:${z}/${x}/${y}` });
+            result.push({ id: 'global', url: this.satTileTemplate, color: null, key: `global:${z}/${x}/${y}` });
         }
         return result;
     }
@@ -879,8 +960,8 @@ void main() {
             this.inFlight.get(activeKey).chunks.add(chunkKey);
             return;
         }
-        const lastFail = this.failedTiles.get(activeKey);
-        if (lastFail && Date.now() - lastFail < 30000) return;
+        const failUntil = this.failedTiles.get(activeKey);
+        if (failUntil && Date.now() < failUntil) return;
 
         // Leave concurrency headroom so core tiles never starve behind border tiles
         const limit = isCore ? this.maxConcurrentFetches : Math.max(4, this.maxConcurrentFetches - 4);
@@ -905,10 +986,14 @@ void main() {
             }
             fetch(url, { signal: controller.signal, mode: 'cors' })
                 .then(resp => {
-                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    if (!resp.ok) {
+                        const err = new Error(`HTTP ${resp.status}`);
+                        err.status = resp.status;
+                        throw err;
+                    }
                     return resp.blob();
                 })
-                .then(blob => this._decodeSubtileBitmap(blob))
+                .then(blob => this._decodeSubtileBitmap(blob, candidate.color))
                 .then(bitmap => {
                     this.inFlight.delete(activeKey);
                     if (!this.map) {
@@ -924,34 +1009,44 @@ void main() {
                         this.inFlight.delete(activeKey);
                         return;
                     }
-                    this.failedTiles.set(candidate.key, Date.now());
+                    // 404 from the enhancement proxy means outside coverage — skip for the session;
+                    // transient errors back off for 5 minutes.
+                    const retryAfterMs = err?.status === 404 ? Number.POSITIVE_INFINITY : 300000;
+                    this.failedTiles.set(candidate.key, Date.now() + retryAfterMs);
                     attempt(index + 1);
                 });
         };
         attempt(0);
     }
 
-    async _decodeSubtileBitmap(blob) {
+    async _decodeSubtileBitmap(blob, color = null) {
         const size = SatelliteBuildingsLayer.SUBTILE_PX;
-        try {
-            const bm = await createImageBitmap(blob, {
-                resizeWidth: size,
-                resizeHeight: size,
-                resizeQuality: 'medium'
-            });
-            if (bm.width === size && bm.height === size) return bm;
-            bm.close?.();
-        } catch (_) {
-            // Fallback for browsers that ignore createImageBitmap resize options
+        const needsColor = typeof MapEnhancementsManager !== 'undefined'
+            && MapEnhancementsManager.hasRasterColor(color);
+        if (!needsColor) {
+            try {
+                const bm = await createImageBitmap(blob, {
+                    resizeWidth: size,
+                    resizeHeight: size,
+                    resizeQuality: 'medium'
+                });
+                if (bm.width === size && bm.height === size) return bm;
+                bm.close?.();
+            } catch (_) {
+                // Fallback for browsers that ignore createImageBitmap resize options
+            }
         }
         const raw = await createImageBitmap(blob);
-        if (raw.width === size && raw.height === size) return raw;
+        if (!needsColor && raw.width === size && raw.height === size) return raw;
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: needsColor });
         ctx.drawImage(raw, 0, 0, size, size);
         raw.close?.();
+        if (needsColor) {
+            MapEnhancementsManager.applyRasterColorToCanvas(canvas, ctx, color);
+        }
         return createImageBitmap(canvas);
     }
 
@@ -987,11 +1082,46 @@ void main() {
         chunk.satTex = null;
     }
 
+    static _isChunkInFrustum(m, minZ, maxZ) {
+        if (!m) return false;
+        const ext = SatelliteBuildingsLayer.EXTENT;
+        const z0 = minZ - 5;
+        const z1 = maxZ + 5;
+        const margin = 1.08;
+        let allLeft = true;
+        let allRight = true;
+        let allBottom = true;
+        let allTop = true;
+        let allBehind = true;
+
+        for (let ix = 0; ix < 2; ix++) {
+            const x = ix ? ext : 0;
+            for (let iy = 0; iy < 2; iy++) {
+                const y = iy ? ext : 0;
+                for (let iz = 0; iz < 2; iz++) {
+                    const z = iz ? z1 : z0;
+                    const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+                    const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+                    const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+                    if (cw > 0) allBehind = false;
+                    const mw = margin * cw;
+                    if (cx + mw >= 0) allLeft = false;
+                    if (mw - cx >= 0) allRight = false;
+                    if (cy + mw >= 0) allBottom = false;
+                    if (mw - cy >= 0) allTop = false;
+                    if (!allBehind && !allLeft && !allRight && !allBottom && !allTop) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     render(gl, options) {
         if (!this.map || this.lost || this.opacity <= 0.001) return;
 
         const zoom = this.map.getZoom();
-        if (zoom < 15) return;
+        const heightScale = Math.max(0, Math.min(1, (zoom - 15) / 1.0));
+        if (zoom < 15 || heightScale <= 0.001) return;
 
         // Skip while in globe projection transition (at z >= 13 MapLibre is flat mercator)
         if (options?.defaultProjectionData?.projectionTransition > 0.01) return;
@@ -1017,7 +1147,7 @@ void main() {
             this._rebuildVisibleChunks();
         }
 
-        // Determine currently visible chunks intersecting viewport bounds, prioritized closest to
+        // Determine currently visible chunks intersecting the camera frustum, prioritized closest to
         // camera center first so central buildings texture immediately.
         const bounds = this.map.getBounds();
         const center = this.map.getCenter();
@@ -1029,38 +1159,45 @@ void main() {
         const y0 = Math.floor(minTy) - 1;
         const y1 = Math.floor(maxTy) + 1;
 
-        const visibleChunks = [];
+        const visibleItems = [];
         for (const chunk of this.chunks.values()) {
-            if (chunk.cx >= x0 && chunk.cx <= x1 && chunk.cy >= y0 && chunk.cy <= y1) {
-                if (chunk.pendingData) {
-                    this._uploadChunkGeometry(gl, chunk);
-                }
-                if (chunk.vao && chunk.vertexCount > 0) {
-                    chunk.usedFrame = this.frame;
-                    visibleChunks.push(chunk);
-                }
+            if (chunk.cx < x0 || chunk.cx > x1 || chunk.cy < y0 || chunk.cy > y1) continue;
+            if (chunk.vertexCount <= 0 && !chunk.pendingData) continue;
+
+            const proj = options.getProjectionData({
+                tileID: { canonical: { z: this.chunkZoom, x: chunk.cx, y: chunk.cy }, wrap: 0 },
+                aligned: false,
+                applyGlobeMatrix: false,
+                applyTerrainMatrix: false
+            });
+            if (!proj?.mainMatrix || !SatelliteBuildingsLayer._isChunkInFrustum(proj.mainMatrix, chunk.minZ ?? 0, chunk.maxZ ?? 60)) {
+                continue;
+            }
+
+            if (chunk.pendingData) {
+                this._uploadChunkGeometry(gl, chunk);
+            }
+            if (chunk.vao && chunk.vertexCount > 0) {
+                chunk.usedFrame = this.frame;
+                const distSq = (chunk.cx + 0.5 - centerTx) ** 2 + (chunk.cy + 0.5 - centerTy) ** 2;
+                visibleItems.push({ chunk, mainMatrix: proj.mainMatrix, dist: Math.sqrt(distSq), distSq });
             }
         }
 
-        visibleChunks.sort((a, b) => {
-            const da = (a.cx + 0.5 - centerTx) ** 2 + (a.cy + 0.5 - centerTy) ** 2;
-            const db = (b.cx + 0.5 - centerTx) ** 2 + (b.cy + 0.5 - centerTy) ** 2;
-            return da - db;
-        });
+        visibleItems.sort((a, b) => a.distSq - b.distSq);
 
-        for (let i = 0; i < visibleChunks.length; i++) {
-            this._ensureChunkTexture(gl, visibleChunks[i]);
+        for (let i = 0; i < visibleItems.length; i++) {
+            this._ensureChunkTexture(gl, visibleItems[i].chunk, zoom, visibleItems[i].dist);
         }
 
-        if (visibleChunks.length === 0) {
-            if (!this.rebuildTimer) {
-                this._scheduleRebuild(120);
+        if (visibleItems.length === 0) {
+            if (!this.rebuildTimer && this._emptyRebuildRetries < 3) {
+                this._emptyRebuildRetries++;
+                this._scheduleRebuild(200);
             }
             return;
         }
-
-        const heightScale = Math.max(0, Math.min(1, (zoom - 15) / 1.0));
-        if (heightScale <= 0.001) return;
+        this._emptyRebuildRetries = 0;
 
         const sunDir = SatelliteBuildingsLayer._sunDirection(this.map.getBearing());
 
@@ -1080,17 +1217,11 @@ void main() {
 
         const drawAll = (writeColor) => {
             gl.colorMask(writeColor, writeColor, writeColor, writeColor);
-            for (let i = 0; i < visibleChunks.length; i++) {
-                const chunk = visibleChunks[i];
-                const proj = options.getProjectionData({
-                    tileID: { canonical: { z: this.chunkZoom, x: chunk.cx, y: chunk.cy }, wrap: 0 },
-                    aligned: false,
-                    applyGlobeMatrix: false,
-                    applyTerrainMatrix: false
-                });
-                if (!proj?.mainMatrix) continue;
+            for (let i = 0; i < visibleItems.length; i++) {
+                const { chunk, mainMatrix } = visibleItems[i];
+                if (!chunk.satGrid) continue;
 
-                gl.uniformMatrix4fv(this.loc.u_matrix, false, proj.mainMatrix);
+                gl.uniformMatrix4fv(this.loc.u_matrix, false, mainMatrix);
                 gl.uniform2f(this.loc.u_uv_offset, chunk.satGrid.uvOffset, chunk.satGrid.uvOffset);
                 gl.uniform2f(this.loc.u_uv_scale, chunk.satGrid.uvScale, chunk.satGrid.uvScale);
 

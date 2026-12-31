@@ -54,6 +54,10 @@ public class MapEnhancementService {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RasterColor(Double saturation, Double contrast, Double brightnessMin, Double brightnessMax) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record MapEnhancementDataset(
             String id,
             String kind,
@@ -72,7 +76,31 @@ public class MapEnhancementService {
             String geometryType,
             String appearance,
             List<String> modes,
-            Vertical vertical) {
+            Vertical vertical,
+            RasterColor color) {
+
+        public MapEnhancementDataset(
+                String id,
+                String kind,
+                String protocol,
+                String url,
+                List<Double> bbox,
+                JsonNode coverage,
+                Integer minZoom,
+                Integer maxZoom,
+                Integer tileSize,
+                String format,
+                Integer priority,
+                Boolean trueOrtho,
+                String attribution,
+                Boolean proxy,
+                String geometryType,
+                String appearance,
+                List<String> modes,
+                Vertical vertical) {
+            this(id, kind, protocol, url, bbox, coverage, minZoom, maxZoom, tileSize, format,
+                    priority, trueOrtho, attribution, proxy, geometryType, appearance, modes, vertical, null);
+        }
 
         public int effectiveMinZoom() {
             return minZoom == null ? 0 : minZoom;
@@ -313,8 +341,14 @@ public class MapEnhancementService {
             geometryType = "buildings";
         }
         String appearance = dataset.appearance();
-        if (appearance == null || appearance.isBlank()) {
-            appearance = isBuildings3d ? "untextured" : "textured";
+        if (isBuildings3d) {
+            if (appearance == null || appearance.isBlank()) {
+                appearance = "untextured";
+            } else if (!"textured".equals(appearance) && !"untextured".equals(appearance)) {
+                return null;
+            }
+        } else if (appearance == null || appearance.isBlank()) {
+            appearance = "textured";
         }
         List<String> modes = dataset.modes() == null ? List.of() : List.copyOf(dataset.modes());
         return new MapEnhancementDataset(
@@ -335,7 +369,32 @@ public class MapEnhancementService {
                 geometryType,
                 appearance,
                 modes,
-                dataset.vertical());
+                dataset.vertical(),
+                sanitizeColor(dataset.color()));
+    }
+
+    private static RasterColor sanitizeColor(RasterColor color) {
+        if (color == null) {
+            return null;
+        }
+        Double sat = clampFinite(color.saturation(), -1.0, 1.0);
+        Double con = clampFinite(color.contrast(), -1.0, 1.0);
+        Double bMin = clampFinite(color.brightnessMin(), 0.0, 1.0);
+        Double bMax = clampFinite(color.brightnessMax(), 0.0, 1.0);
+        if (bMin != null && bMax != null && bMin > bMax) {
+            return null;
+        }
+        if (sat == null && con == null && bMin == null && bMax == null) {
+            return null;
+        }
+        return new RasterColor(sat, con, bMin, bMax);
+    }
+
+    private static Double clampFinite(Double value, double min, double max) {
+        if (value == null || !Double.isFinite(value)) {
+            return null;
+        }
+        return Math.max(min, Math.min(max, value));
     }
 
     private static List<Double> sanitizeBbox(List<Double> bbox) {

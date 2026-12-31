@@ -178,6 +178,7 @@ class TileProxyControllerTest {
 
         JsonNode second = body.get("datasets").get(1);
         assertTrue(second.get("proxied").asBoolean());
+        assertEquals("untextured", second.get("appearance").asString());
         assertEquals(
                 "http://localhost:8080/api/v1/tiles/enhancements/ch-swisstopo-buildings-3d/3dtiles/tileset.json",
                 second.get("url").asString());
@@ -238,6 +239,12 @@ class TileProxyControllerTest {
         assertEquals(
                 "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/tileset.json",
                 controller.resolve3dTilesUpstream(ds, "/20261116/sb2_0/tileset.json"));
+        assertEquals(
+                "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/20261116/sb2_0/model.glb",
+                controller.resolve3dTilesUpstream(ds, "/20261116/sb2_0/model.glb"));
+        assertEquals(
+                "https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/textures/atlas.jpg",
+                controller.resolve3dTilesUpstream(ds, "/textures/atlas.jpg"));
 
         // Security checks: traversal, double-slash scheme-relative, absolute URL
         assertNull(controller.resolve3dTilesUpstream(ds, "/../secret.json"));
@@ -298,5 +305,71 @@ class TileProxyControllerTest {
         java.io.ByteArrayOutputStream colorOut = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(colored, "jpg", colorOut);
         assertFalse(controller.isBlankWhiteImage(colorOut.toByteArray(), "image/jpeg"));
+    }
+
+    @Test
+    void testGetEnhancement3dTile_OmitsContentLengthWhenUncompressedSoTomcatCanGzip() throws Exception {
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        byte[] rawJson = "{\"asset\":{\"version\":\"1.0\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] gzPayload;
+        try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+             java.util.zip.GZIPOutputStream gzos = new java.util.zip.GZIPOutputStream(baos)) {
+            gzos.write(rawJson);
+            gzos.finish();
+            gzPayload = baos.toByteArray();
+        }
+        server.createContext("/raw/tileset.json", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, rawJson.length);
+            try (java.io.OutputStream os = exchange.getResponseBody()) {
+                os.write(rawJson);
+            }
+        });
+        server.createContext("/gz/tileset.json", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.getResponseHeaders().add("Content-Encoding", "gzip");
+            exchange.sendResponseHeaders(200, gzPayload.length);
+            try (java.io.OutputStream os = exchange.getResponseBody()) {
+                os.write(gzPayload);
+            }
+        });
+        server.start();
+        try {
+            int port = server.getAddress().getPort();
+            MapEnhancementService.MapEnhancementDataset rawDs = new MapEnhancementService.MapEnhancementDataset(
+                    "test-3d-raw", "buildings_3d", "3d-tiles",
+                    "http://127.0.0.1:" + port + "/raw/tileset.json",
+                    List.of(139.7, 35.6, 139.8, 35.7), null, 15, 22, null, null, 100, null, "© Test", true,
+                    "buildings", "textured", List.of("map", "satellite"), null);
+            MapEnhancementService.MapEnhancementDataset gzDs = new MapEnhancementService.MapEnhancementDataset(
+                    "test-3d-gz", "buildings_3d", "3d-tiles",
+                    "http://127.0.0.1:" + port + "/gz/tileset.json",
+                    List.of(139.7, 35.6, 139.8, 35.7), null, 15, 22, null, null, 100, null, "© Test", true,
+                    "buildings", "textured", List.of("map", "satellite"), null);
+            when(mapEnhancementService.findById("test-3d-raw")).thenReturn(Optional.of(rawDs));
+            when(mapEnhancementService.findById("test-3d-gz")).thenReturn(Optional.of(gzDs));
+
+            ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> rawResp =
+                    controller.getEnhancement3dTile("test-3d-raw", "/tileset.json");
+            assertEquals(200, rawResp.getStatusCode().value());
+            assertNull(rawResp.getHeaders().getFirst("Content-Encoding"));
+            assertNull(rawResp.getHeaders().getFirst("Content-Length"),
+                    "Uncompressed 3D tile stream should omit Content-Length so Tomcat can gzip-compress it");
+            java.io.ByteArrayOutputStream rawBody = new java.io.ByteArrayOutputStream();
+            rawResp.getBody().writeTo(rawBody);
+            assertArrayEquals(rawJson, rawBody.toByteArray());
+
+            ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> gzResp =
+                    controller.getEnhancement3dTile("test-3d-gz", "/tileset.json");
+            assertEquals(200, gzResp.getStatusCode().value());
+            assertEquals("gzip", gzResp.getHeaders().getFirst("Content-Encoding"));
+            assertEquals(String.valueOf(gzPayload.length), gzResp.getHeaders().getFirst("Content-Length"));
+            java.io.ByteArrayOutputStream gzBody = new java.io.ByteArrayOutputStream();
+            gzResp.getBody().writeTo(gzBody);
+            assertArrayEquals(gzPayload, gzBody.toByteArray());
+        } finally {
+            server.stop(0);
+        }
     }
 }

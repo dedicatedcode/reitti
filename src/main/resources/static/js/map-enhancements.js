@@ -260,6 +260,60 @@ class MapEnhancementsManager {
         return (rad * 180) / Math.PI;
     }
 
+    static hasRasterColor(color) {
+        if (!color || typeof color !== 'object') return false;
+        return (Number.isFinite(color.saturation) && color.saturation !== 0)
+            || (Number.isFinite(color.contrast) && color.contrast !== 0)
+            || (Number.isFinite(color.brightnessMin) && color.brightnessMin !== 0)
+            || (Number.isFinite(color.brightnessMax) && color.brightnessMax !== 1);
+    }
+
+    /**
+     * Applies the exact MapLibre GL JS raster color pipeline (saturation -> contrast ->
+     * brightness-min/max) to a 2D canvas in place so building rooftops match ground tiles.
+     */
+    static applyRasterColorToCanvas(canvas, ctx, color) {
+        if (!canvas || !ctx || !MapEnhancementsManager.hasRasterColor(color)) return;
+        const sat = Number.isFinite(color.saturation) ? color.saturation : 0;
+        const con = Number.isFinite(color.contrast) ? color.contrast : 0;
+        const bMin = Number.isFinite(color.brightnessMin) ? color.brightnessMin : 0;
+        const bMax = Number.isFinite(color.brightnessMax) ? color.brightnessMax : 1;
+
+        const satFactor = sat > 0 ? (1 - 1 / (1.001 - sat)) : -sat;
+        const conFactor = con > 0 ? (1 / (1 - con)) : (1 + con);
+        const bSpan = bMax - bMin;
+
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+            let r = d[i] / 255;
+            let g = d[i + 1] / 255;
+            let b = d[i + 2] / 255;
+
+            if (sat !== 0) {
+                const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                const avg = (maxC + minC) * 0.5;
+                r += (avg - r) * satFactor;
+                g += (avg - g) * satFactor;
+                b += (avg - b) * satFactor;
+            }
+            if (con !== 0) {
+                r = (r - 0.5) * conFactor + 0.5;
+                g = (g - 0.5) * conFactor + 0.5;
+                b = (b - 0.5) * conFactor + 0.5;
+            }
+            r = bMin + r * bSpan;
+            g = bMin + g * bSpan;
+            b = bMin + b * bSpan;
+
+            d[i] = r <= 0 ? 0 : (r >= 1 ? 255 : Math.round(r * 255));
+            d[i + 1] = g <= 0 ? 0 : (g >= 1 ? 255 : Math.round(g * 255));
+            d[i + 2] = b <= 0 ? 0 : (b >= 1 ? 255 : Math.round(b * 255));
+        }
+        ctx.putImageData(img, 0, 0);
+    }
+
     static _pointInRing(lng, lat, ring) {
         let inside = false;
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

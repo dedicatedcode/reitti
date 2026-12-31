@@ -11,6 +11,7 @@ import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -144,6 +145,63 @@ class MapEnhancementServiceTest {
         MapEnhancementService.MapEnhancementCatalog data = service.load();
 
         assertThat(data.datasets()).isNotEmpty();
+        server.verify();
+    }
+
+    @Test
+    void load_ShouldDefaultAndValidate3dAppearance() {
+        String mixed = """
+                {
+                  "datasets": [
+                    {
+                      "id": "textured-model",
+                      "kind": "buildings_3d",
+                      "protocol": "3d-tiles",
+                      "url": "https://example.com/textured/tileset.json",
+                      "bbox": [0, 0, 1, 1],
+                      "appearance": "textured"
+                    },
+                    {
+                      "id": "untextured-model",
+                      "kind": "buildings_3d",
+                      "protocol": "3d-tiles",
+                      "url": "https://example.com/untextured/tileset.json",
+                      "bbox": [0, 0, 1, 1],
+                      "appearance": "untextured"
+                    },
+                    {
+                      "id": "default-model",
+                      "kind": "buildings_3d",
+                      "protocol": "3d-tiles",
+                      "url": "https://example.com/default/tileset.json",
+                      "bbox": [0, 0, 1, 1]
+                    },
+                    {
+                      "id": "invalid-model",
+                      "kind": "buildings_3d",
+                      "protocol": "3d-tiles",
+                      "url": "https://example.com/invalid/tileset.json",
+                      "bbox": [0, 0, 1, 1],
+                      "appearance": "skinned"
+                    }
+                  ]
+                }
+                """;
+        server.expect(requestTo(REMOTE_URL))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(mixed, MediaType.APPLICATION_JSON));
+
+        service = createService(true, true, 24);
+        MapEnhancementService.MapEnhancementCatalog data = service.load();
+
+        assertThat(data.datasets())
+                .extracting(MapEnhancementService.MapEnhancementDataset::id,
+                        MapEnhancementService.MapEnhancementDataset::appearance)
+                .containsExactly(
+                        tuple("textured-model", "textured"),
+                        tuple("untextured-model", "untextured"),
+                        tuple("default-model", "untextured")
+                );
         server.verify();
     }
 
