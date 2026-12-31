@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -39,11 +41,11 @@ public class IndexControllerTest {
 
         mockMvc.perform(get("/").with(user(testUser)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("createDatePicker")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("window.datePicker")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("date-jump.js")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("datetime-picker.js")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("date-jump-hint")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("window.horizontalDatePicker"))));
+                .andExpect(content().string(containsString("createDatePicker")))
+                .andExpect(content().string(containsString("window.datePicker")))
+                .andExpect(content().string(containsString("date-jump.js")))
+                .andExpect(content().string(containsString("datetime-picker.js")))
+                .andExpect(content().string(containsString("date-jump-hint")))
+                .andExpect(content().string(not(containsString("window.horizontalDatePicker"))));
     }
 }
