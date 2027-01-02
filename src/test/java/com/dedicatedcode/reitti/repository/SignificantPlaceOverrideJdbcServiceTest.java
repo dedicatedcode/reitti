@@ -25,16 +25,37 @@ class SignificantPlaceOverrideJdbcServiceTest {
     @Autowired
     private TestingService testingService;
 
+    /**
+     * Builds a {@link SignificantPlace} that is actually persisted, so that its
+     * generated {@code id} satisfies the {@code significant_places_overrides.place_id}
+     * foreign key. Hardcoding a place id like {@code 1L} is order/state dependent:
+     * the referenced {@code significant_places} row may or may not exist in the
+     * shared test container database, causing flaky FK violations.
+     */
+    private SignificantPlace persistedPlace(User user, String name, String address, String city, String countryCode,
+                                            double latitude, double longitude, List<GeoPoint> polygon,
+                                            PlaceType type, ZoneId timezone) {
+        SignificantPlace created = testingService.newSignificantPlace(user, latitude, longitude, null);
+        return created.withName(name)
+                .withAddress(address)
+                .withCity(city)
+                .withCountryCode(countryCode)
+                .withPolygon(polygon)
+                .withType(type)
+                .withTimezone(timezone);
+    }
+
     @Test
     void testFindByUserAndPoint_ExistingOverride() {
-        // Create a test user (assuming a user exists or create one; for simplicity, assume user ID 1 exists)
+        // Create a test user
         User user = testingService.randomUser();
 
         // Create a GeoPoint
         GeoPoint point = new GeoPoint(40.7128, -74.0060); // Example: New York coordinates
 
         // Create a SignificantPlace with the override details
-        SignificantPlace place = new SignificantPlace(1L, "Home Override", "123 Main St", "New York", "US", 40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Home Override", "123 Main St", "New York", "US",
+                40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"));
 
         // Insert the override using the service
         significantPlaceOverrideJdbcService.insertOverride(user, place);
@@ -68,7 +89,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         User user = testingService.randomUser();
 
         // Create a SignificantPlace
-        SignificantPlace place = new SignificantPlace(1L, "Test Place", "123 Test St", "Test City", "US", 40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Test Place", "123 Test St", "Test City", "US",
+                40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"));
 
         // Insert the override
         significantPlaceOverrideJdbcService.insertOverride(user, place);
@@ -89,7 +111,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         User user = testingService.randomUser();
 
         // Create a SignificantPlace
-        SignificantPlace place = new SignificantPlace(1L, "Test Place", "123 Test St", "Test City", "US", 40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Test Place", "123 Test St", "Test City", "US",
+                40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"));
 
         // Insert the override
         significantPlaceOverrideJdbcService.insertOverride(user, place);
@@ -113,7 +136,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         User user = testingService.randomUser();
 
         // Create a SignificantPlace at a specific location
-        SignificantPlace place = new SignificantPlace(1L, "Nearby Override", "456 Nearby St", "Nearby City", "US", 40.7128, -74.0060, null, PlaceType.WORK, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Nearby Override", "456 Nearby St", "Nearby City", "US",
+                40.7128, -74.0060, null, PlaceType.WORK, ZoneId.of("America/New_York"));
         significantPlaceOverrideJdbcService.insertOverride(user, place);
 
         // Create a GeoPoint very close (within 5m) to the place
@@ -131,7 +155,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         User user = testingService.randomUser();
 
         // Insert first override
-        SignificantPlace place1 = new SignificantPlace(1L, "First Override", "123 First St", "First City", "US", 40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place1 = persistedPlace(user, "First Override", "123 First St", "First City", "US",
+                40.7128, -74.0060, null, PlaceType.HOME, ZoneId.of("America/New_York"));
         significantPlaceOverrideJdbcService.insertOverride(user, place1);
 
         // Verify first override exists
@@ -140,7 +165,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         assertTrue(result1.isPresent());
 
         // Insert second override very close (within 5m)
-        SignificantPlace place2 = new SignificantPlace(2L, "Second Override", "456 Second St", "Second City", "US", 40.7128442, -74.0060, null, PlaceType.WORK, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place2 = persistedPlace(user, "Second Override", "456 Second St", "Second City", "US",
+                40.7128442, -74.0060, null, PlaceType.WORK, ZoneId.of("America/New_York"));
         significantPlaceOverrideJdbcService.insertOverride(user, place2);
 
         // Verify second override exists
@@ -153,7 +179,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
     @Test
     void findByUserAndPoint_MatchesAPlaceRecreatedSomeMetersOffButNotANeighbour() {
         User user = testingService.randomUser();
-        SignificantPlace place = new SignificantPlace(1L, "Renamed", null, null, null, 40.7128, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Renamed", null, null, null,
+                40.7128, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York"));
         significantPlaceOverrideJdbcService.insertOverride(user, place);
 
         // ~17m north: GPS jitter of a recreated place
@@ -165,9 +192,11 @@ class SignificantPlaceOverrideJdbcServiceTest {
     @Test
     void clear_RemovesTheOverrideOfThePlaceEvenIfItWasRecreatedSomeMetersOff() {
         User user = testingService.randomUser();
-        significantPlaceOverrideJdbcService.insertOverride(user, new SignificantPlace(1L, "Renamed", null, null, null, 40.7128, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York"), false, 1L));
+        significantPlaceOverrideJdbcService.insertOverride(user, persistedPlace(user, "Renamed", null, null, null,
+                40.7128, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York")));
 
-        SignificantPlace recreated = new SignificantPlace(2L, "Renamed", null, null, null, 40.71289, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace recreated = persistedPlace(user, "Renamed", null, null, null,
+                40.71289, -74.0060, null, PlaceType.SHOP, ZoneId.of("America/New_York"));
         significantPlaceOverrideJdbcService.clear(user, recreated);
 
         assertFalse(significantPlaceOverrideJdbcService.findByUserAndPoint(user, recreated).isPresent());
@@ -188,7 +217,8 @@ class SignificantPlaceOverrideJdbcServiceTest {
         );
 
         // Create a SignificantPlace with a polygon
-        SignificantPlace place = new SignificantPlace(1L, "Polygon Place", "123 Polygon St", "Polygon City", "US", 40.7128, -74.0060, polygon, PlaceType.WORK, ZoneId.of("America/New_York"), false, 1L);
+        SignificantPlace place = persistedPlace(user, "Polygon Place", "123 Polygon St", "Polygon City", "US",
+                40.7128, -74.0060, polygon, PlaceType.WORK, ZoneId.of("America/New_York"));
 
         // Insert the override
         significantPlaceOverrideJdbcService.insertOverride(user, place);
